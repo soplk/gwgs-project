@@ -9,6 +9,7 @@ import type {
   ActivityCategory,
   Artist,
   ArtistPerformance,
+  DateRange,
   ISODate,
   MelonObservation,
   MonthId,
@@ -18,6 +19,12 @@ import type {
 } from '@/lib/types'
 
 export type CategoryFilter = 'all' | ActivityCategory
+
+export const contextDayOptions = [1, 3, 7] as const
+export type ContextDays = (typeof contextDayOptions)[number]
+export const DEFAULT_CONTEXT_DAYS: ContextDays = 3
+
+type ContextWindow = { key: 'all' | 'before' | 'during' | 'after'; range: DateRange }
 
 const DAY = 86_400_000
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
@@ -96,6 +103,37 @@ export function isInPeriod(date: ISODate, period: PeriodId) {
   return period === 'all' || date.startsWith(period)
 }
 
+function shiftDate(date: ISODate, days: number): ISODate {
+  return new Date(toTime(date) + days * DAY).toISOString().slice(0, 10)
+}
+
+export function getContextWindows(
+  period: DateRange,
+  analysisRange: DateRange | null,
+  contextDays: ContextDays = DEFAULT_CONTEXT_DAYS,
+): ContextWindow[] {
+  if (!analysisRange) return [{ key: 'all', range: period }]
+
+  const { start, end } = analysisRange
+  return [
+    { key: 'before', range: { start: shiftDate(start, -contextDays), end: shiftDate(start, -1) } },
+    { key: 'during', range: analysisRange },
+    { key: 'after', range: { start: shiftDate(end, 1), end: shiftDate(end, contextDays) } },
+  ]
+}
+
+function compareActivities(a: Activity, b: Activity) {
+  return a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)
+}
+
+export function groupActivitiesByContext(list: readonly Activity[], windows: readonly ContextWindow[]) {
+  return windows.map(({ key, range }) => ({
+    key,
+    range,
+    items: list.filter(({ date }) => date >= range.start && date <= range.end).sort(compareActivities),
+  }))
+}
+
 export function getPeriodOptions(activities: readonly Activity[], observations: readonly MelonObservation[]): PeriodOption[] {
   const months = new Set<MonthId>()
   for (const { date } of [...activities, ...observations]) {
@@ -131,7 +169,7 @@ export function getActivities(artistId: string, period: PeriodId, songId?: strin
       (activity.songId === null || activity.songId === selectedSongId) &&
       isInPeriod(activity.date, period),
     )
-    .sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)))
+    .sort(compareActivities)
 }
 
 export function filterByCategory(list: Activity[], category: CategoryFilter) {

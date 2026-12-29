@@ -12,7 +12,7 @@ registerHooks({
   },
 })
 
-const { activities } = await import('../data/activities.ts')
+const { activities, activityDateLabels } = await import('../data/activities.ts')
 const { melonObservationsBySong } = await import('../data/melon-observations.ts')
 const {
   calculateMelonMetrics,
@@ -22,7 +22,16 @@ const {
   summarizeMelonRange,
 } = await import('../lib/melon.ts')
 const { songs } = await import('../data/songs.ts')
-const { getActivities, getPerformance, getPeriodOptions, getPeriodRange, getPeriodSummary, getSongs } = await import('../lib/diary.ts')
+const {
+  getActivities,
+  getContextWindows,
+  getPerformance,
+  getPeriodOptions,
+  getPeriodRange,
+  getPeriodSummary,
+  getSongs,
+  groupActivitiesByContext,
+} = await import('../lib/diary.ts')
 
 test('The Chase is the default song and keeps its existing records', () => {
   const artistId = 'hearts2hearts'
@@ -58,6 +67,67 @@ test('ENHYPEN has no registered song or data from another team', () => {
   assert.deepEqual(getActivities('enhypen', 'all', otherSong.id), [])
   assert.equal(getPerformance('enhypen', otherSong.id).melon, null)
   assert.equal(getPeriodSummary('enhypen', 'all', otherSong.id), null)
+})
+
+test('context windows include both endpoints and can extend past a month or year boundary', () => {
+  const march = { start: '2025-03-01', end: '2025-03-31' }
+  const selected = { start: '2025-03-22', end: '2025-03-24' }
+  assert.deepEqual(getContextWindows(march, selected), [
+    { key: 'before', range: { start: '2025-03-19', end: '2025-03-21' } },
+    { key: 'during', range: selected },
+    { key: 'after', range: { start: '2025-03-25', end: '2025-03-27' } },
+  ])
+  assert.deepEqual(getContextWindows(march, null), [{ key: 'all', range: march }])
+  assert.deepEqual(getContextWindows(march, { start: '2025-03-01', end: '2025-03-31' }, 1), [
+    { key: 'before', range: { start: '2025-02-28', end: '2025-02-28' } },
+    { key: 'during', range: march },
+    { key: 'after', range: { start: '2025-04-01', end: '2025-04-01' } },
+  ])
+
+  const january = { start: '2025-01-01', end: '2025-01-31' }
+  assert.deepEqual(getContextWindows(january, { start: january.start, end: january.start }, 7)[0].range, {
+    start: '2024-12-25', end: '2024-12-31',
+  })
+  const { observations } = getPerformance('hearts2hearts').melon
+  assert.equal(summarizeMelonRange(observations, selected).change, 8291)
+})
+
+test('activity groups use event dates and keep same-day activities and multiple reports independent', () => {
+  const sample = getActivities('team-a', 'all')
+  const february = { start: '2025-02-01', end: '2025-02-28' }
+  const selected = { start: '2025-02-17', end: '2025-02-17' }
+  const [before, during, after] = groupActivitiesByContext(sample, getContextWindows(february, selected))
+  assert.deepEqual(before.items, [])
+  assert.deepEqual(during.items.map(({ id }) => id), ['ta-0217-showcase', 'ta-0217-album'])
+  assert.deepEqual(after.items.map(({ id }) => id), ['ta-0220-firststage'])
+  assert.equal(during.items.find(({ id }) => id === 'ta-0217-album').articles.length, 2)
+
+  const march = { start: '2025-03-01', end: '2025-03-31' }
+  const [beforeMarch, duringMarch] = groupActivitiesByContext(
+    sample,
+    getContextWindows(march, { start: '2025-03-01', end: '2025-03-04' }),
+  )
+  assert.deepEqual(beforeMarch.items.map(({ date }) => date), ['2025-02-26'])
+  assert.deepEqual(duringMarch.items.map(({ date }) => date), ['2025-03-04'])
+  const [allMarch] = groupActivitiesByContext(sample.toReversed(), getContextWindows(march, null))
+  assert.deepEqual(allMarch.items.map(({ date }) => date), ['2025-03-29', '2025-03-22', '2025-03-15', '2025-03-11', '2025-03-04'])
+})
+
+test('The Chase release and Music Wave announcement retain their dates and link to the official source', () => {
+  const [announcement, release] = getActivities('hearts2hearts', 'all')
+  assert.equal(announcement.category, 'fan')
+  assert.equal(announcement.status, 'announced')
+  assert.equal(activityDateLabels[announcement.status], '예정일')
+  assert.equal(announcement.date, '2025-03-06')
+  assert.equal(release.status, 'done')
+  assert.equal(activityDateLabels[release.status], '실제 활동일')
+  assert.equal(release.date, '2025-02-24')
+  assert.equal(activityDateLabels.cancelled, '예정일')
+  for (const activity of [announcement, release]) {
+    assert.equal(activity.officialSources[0].publishedAt, '2025-02-24')
+    assert.equal(activity.officialSources[0].url, 'https://www.melon.com/musicstory/inform.htm?mstorySeq=15867')
+    assert.deepEqual(activity.articles, [])
+  }
 })
 
 test('month options come from activity and observation dates', () => {

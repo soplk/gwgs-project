@@ -39,7 +39,7 @@ export type ActivityCategory = 'release' | 'content' | 'broadcast' | 'fan' | 'co
 
 export type ActivityStatus = 'done' | 'announced' | 'scheduled' | 'cancelled' | 'unverified'
 
-export interface ArticleRef {
+export interface ActivitySource {
   title: string | null
   outlet: string
   publishedAt: ISODate | null
@@ -50,6 +50,7 @@ export interface Activity {
   id: string
   artistId: string
   songId: string | null
+  // Calendar date used for the timeline: actual for completed activities, proposed for planned ones.
   date: ISODate
   category: ActivityCategory
   status: ActivityStatus
@@ -58,7 +59,8 @@ export interface Activity {
   detail: string
   interpretation?: string
   caveat?: string
-  articles: ArticleRef[]
+  officialSources?: ActivitySource[]
+  articles: ActivitySource[]
 }
 
 interface MelonObservationBase {

@@ -1,5 +1,5 @@
 import { FIRST_LIGHT_ID, THE_CHASE_ID } from '@/data/songs'
-import type { Activity, ActivityCategory, ActivityStatus } from '@/lib/types'
+import type { Activity, ActivityCategory, ActivitySource, ActivityStatus } from '@/lib/types'
 
 export const categoryLabels: Record<ActivityCategory, string> = {
   release: '발매',
@@ -19,6 +19,21 @@ export const statusLabels: Record<ActivityStatus, string> = {
   unverified: '미확인',
 }
 
+export const activityDateLabels: Record<ActivityStatus, string> = {
+  done: '실제 활동일',
+  announced: '예정일',
+  scheduled: '예정일',
+  cancelled: '예정일',
+  unverified: '기록 날짜',
+}
+
+const melonDebutSource: ActivitySource = {
+  title: '시작된 모험의 첫 걸음, Hearts2Hearts (하츠투하츠) [The Chase]',
+  outlet: '멜론 매거진',
+  publishedAt: '2025-02-24',
+  url: 'https://www.melon.com/musicstory/inform.htm?mstorySeq=15867',
+}
+
 export const activities: Activity[] = [
   {
     id: 'h2h-2025-02-24-debut',
@@ -30,6 +45,7 @@ export const activities: Activity[] = [
     title: '데뷔 싱글 <The Chase> 발매',
     summary: '타이틀곡 <The Chase>를 담은 데뷔 싱글을 발매했습니다.',
     detail: '하츠투하츠가 데뷔 싱글 <The Chase>를 발매하며 공식 활동을 시작했습니다.',
+    officialSources: [melonDebutSource],
     articles: [],
   },
   {
@@ -41,9 +57,10 @@ export const activities: Activity[] = [
     status: 'announced',
     title: '멜론 뮤직웨이브 출연 예고',
     summary: '멜론 뮤직웨이브 출연 일정이 안내됐습니다.',
-    detail: '하츠투하츠의 멜론 뮤직웨이브 출연이 3월 6일로 예고됐습니다.',
+    detail: '하츠투하츠의 멜론 뮤직웨이브 실시간 채팅이 3월 6일 오후 8시로 예고됐습니다.',
     caveat: '실제 출연 완료 여부는 미확인입니다.',
-    articles: [{ title: null, outlet: '멜론 뮤직스토리', publishedAt: null, url: null }],
+    officialSources: [melonDebutSource],
+    articles: [],
   },
 
   {
@@ -110,7 +127,8 @@ export const activities: Activity[] = [
     title: '첫 대면 팬 사인회',
     summary: '데뷔 앨범 발매 기념 첫 대면 팬 사인회를 진행했습니다.',
     detail: '서울 소재 음반 매장에서 100명 규모의 첫 대면 팬 사인회를 진행했습니다.',
-    articles: [{ title: null, outlet: '공식 팬 카페 공지', publishedAt: '2025-02-19', url: null }],
+    officialSources: [{ title: null, outlet: '공식 팬 카페 공지', publishedAt: '2025-02-19', url: null }],
+    articles: [],
   },
   {
     id: 'ta-0304-performance',
