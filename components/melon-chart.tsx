@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { categoryLabels } from '@/data/activities'
-import { formatDate, formatMonthDay, formatNumber, toTime } from '@/lib/diary'
+import { type CategoryFilter, filterByCategory, formatDate, formatMonthDay, formatNumber, toTime } from '@/lib/diary'
 import { getDateAtFraction, getInclusiveDayCount, getMelonSeriesSegments } from '@/lib/melon'
 import type { Activity, DateRange, ISODate, MelonChartData } from '@/lib/types'
 import { useElementWidth } from '@/hooks/use-element-width'
@@ -22,6 +22,8 @@ interface MelonChartProps {
   observationDate: ISODate | null
   onObservationChange: (date: ISODate | null) => void
   markers: Activity[]
+  activityCategory: CategoryFilter
+  visibleActivityIds: ReadonlySet<string>
   selectedActivityId: string | null
   onMarkerSelect: (id: string) => void
 }
@@ -60,16 +62,20 @@ export function MelonChart({
   observationDate,
   onObservationChange,
   markers,
+  activityCategory,
+  visibleActivityIds,
   selectedActivityId,
   onMarkerSelect,
 }: MelonChartProps) {
   const { ref, width } = useElementWidth<HTMLDivElement>()
   const detailId = useId()
+  const menuId = useId()
   const [openGroup, setOpenGroup] = useState<ISODate | null>(null)
   const [dragPreview, setDragPreview] = useState<DateRange | null>(null)
   const drag = useRef<{ pointerId: number; clientX: number; date: ISODate; moved: boolean } | null>(null)
   const suppressDragClick = useRef(false)
   const popoverRef = useRef<HTMLDivElement>(null)
+  const menuTrigger = useRef<SVGGElement | null>(null)
   const detailHeading = useRef<HTMLHeadingElement>(null)
   const detailTrigger = useRef<HTMLElement | SVGElement | null>(null)
 
@@ -97,19 +103,25 @@ export function MelonChart({
   const userTicks = [0, step, step * 2, step * 3, step * 4]
   const usersY = (users: number) => M.top + USERS_H - (users / (step * 4)) * USERS_H
 
+  const periodMarkers = markers.filter(({ date }) => date >= range.start && date <= range.end)
   const groups = Object.entries(
-    markers
-      .filter((m) => m.date >= range.start && m.date <= range.end)
-      .reduce<Record<ISODate, Activity[]>>((acc, m) => {
-        ;(acc[m.date] ??= []).push(m)
-        return acc
-      }, {}),
-  ).sort(([a], [b]) => a.localeCompare(b))
+    filterByCategory(periodMarkers, activityCategory).reduce<Record<ISODate, Activity[]>>((byDate, marker) => {
+      ;(byDate[marker.date] ??= []).push(marker)
+      return byDate
+    }, {}),
+  ).sort(([a], [b]) => a.localeCompare(b)).map(([date, items]) => ({
+    date,
+    total: items.length,
+    items: items.filter(({ id }) => visibleActivityIds.has(id)),
+  }))
 
-  const selectedDate = markers.find((m) => m.id === selectedActivityId)?.date ?? null
+  const selectedDate = periodMarkers.find(({ id }) => id === selectedActivityId && visibleActivityIds.has(id))?.date ?? null
+  const openItems = groups.find(({ date }) => date === openGroup)?.items ?? []
+  const showMenu = openGroup !== null && openItems.length > 1
+  const hasMutedMarkers = groups.some(({ items }) => items.length === 0)
 
   const tickCandidates = Array.from(
-    new Set([range.start, ...observations.map((o) => o.date), ...groups.map(([d]) => d), range.end]),
+    new Set([range.start, ...observations.map((o) => o.date), ...periodMarkers.map(({ date }) => date), range.end]),
   ).sort()
   const ticks: ISODate[] = []
   for (const date of tickCandidates) {
@@ -119,20 +131,19 @@ export function MelonChart({
   }
 
   useEffect(() => {
-    if (!openGroup) return
-    function close(event: PointerEvent) {
-      if (!popoverRef.current?.contains(event.target as Node)) setOpenGroup(null)
+    if (!showMenu) {
+      if (openGroup) setOpenGroup(null)
+      return
     }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpenGroup(null)
+    popoverRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+    function close(event: PointerEvent) {
+      if (event.target instanceof Node
+        && !popoverRef.current?.contains(event.target)
+        && !menuTrigger.current?.contains(event.target)) setOpenGroup(null)
     }
     document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [openGroup])
+    return () => document.removeEventListener('pointerdown', close)
+  }, [openGroup, showMenu])
 
   useEffect(() => {
     if (observationDate) detailHeading.current?.focus()
@@ -198,16 +209,31 @@ export function MelonChart({
     setDragPreview(null)
   }
 
-  function handleGroup(date: ISODate, items: Activity[]) {
+  function handleGroup(date: ISODate, items: Activity[], trigger: SVGGElement) {
     if (items.length === 1) {
       setOpenGroup(null)
       onMarkerSelect(items[0].id)
     } else {
+      menuTrigger.current = trigger
       setOpenGroup((current) => (current === date ? null : date))
     }
   }
 
-  const openItems = groups.find(([d]) => d === openGroup)?.[1] ?? null
+  function handleMenuKeys(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setOpenGroup(null)
+      menuTrigger.current?.focus()
+      return
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    const current = buttons.findIndex((button) => button === document.activeElement)
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+      : (current + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+    buttons[next]?.focus()
+  }
 
   return (
     <PanelSection
@@ -332,45 +358,59 @@ export function MelonChart({
               활동
             </text>
 
-            {groups.map(([date, items]) => {
+            {groups.map(({ date, total, items }) => {
               const cx = x(date)
+              const diamond = {
+                x: cx - 5.5,
+                y: laneMid - 5.5,
+                width: 11,
+                height: 11,
+                transform: `rotate(45 ${cx} ${laneMid})`,
+                strokeWidth: 1.5,
+              }
+              if (items.length === 0) {
+                const mutedLabel = `${formatDate(date)} 활동 ${total}건, 목록 범위 밖`
+                return (
+                  <g key={date} role="img" aria-label={mutedLabel}>
+                    <title>{mutedLabel}</title>
+                    <rect {...diamond} strokeDasharray="2 2" className="fill-card stroke-subtle/70" />
+                  </g>
+                )
+              }
               const active = date === selectedDate || date === openGroup
+              const hasMenu = items.length > 1
               const label =
-                items.length === 1
-                  ? `${formatDate(date)} ${items[0].title}, 활동 상세 열기`
-                  : `${formatDate(date)} 활동 ${items.length}건 목록 열기`
+                hasMenu ? `${formatDate(date)} 활동 ${items.length}건 목록 열기`
+                  : `${formatDate(date)} ${items[0].title}, 활동 상세 열기`
               return (
                 <g
                   key={date}
                   role="button"
                   tabIndex={0}
                   aria-label={label}
-                  aria-haspopup={items.length > 1 ? 'menu' : undefined}
-                  onClick={() => handleGroup(date, items)}
+                  aria-haspopup={hasMenu ? 'menu' : undefined}
+                  aria-expanded={hasMenu ? date === openGroup : undefined}
+                  aria-controls={date === openGroup ? menuId : undefined}
+                  onClick={(event) => handleGroup(date, items, event.currentTarget)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
-                      handleGroup(date, items)
+                      handleGroup(date, items, e.currentTarget)
                     }
                   }}
                   className="group cursor-pointer outline-none"
                 >
                   <rect x={cx - 14} y={laneY} width={28} height={LANE_H} fill="transparent" />
                   <rect
-                    x={cx - 5.5}
-                    y={laneMid - 5.5}
-                    width={11}
-                    height={11}
-                    transform={`rotate(45 ${cx} ${laneMid})`}
-                    strokeWidth={1.5}
+                    {...diamond}
                     className={cn(
-                      'transition-colors duration-200 group-focus-visible:stroke-ring',
+                      'transition-colors duration-200 group-focus-visible:stroke-ring group-focus-visible:stroke-[3px]',
                       active
                         ? 'fill-primary stroke-primary'
                         : 'fill-card stroke-subtle group-hover:stroke-primary',
                     )}
                   />
-                  {items.length > 1 && (
+                  {hasMenu && (
                     <text
                       x={cx + 9}
                       y={laneMid - 8}
@@ -478,14 +518,21 @@ export function MelonChart({
           </div>
         )}
 
-        {openGroup && openItems && (
+        {openGroup && showMenu && (
           <div
+            id={menuId}
             ref={popoverRef}
             role="menu"
             aria-label={`${formatDate(openGroup)} 활동 목록`}
+            onKeyDown={handleMenuKeys}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget) && !menuTrigger.current?.contains(event.relatedTarget)) {
+                setOpenGroup(null)
+              }
+            }}
             className="absolute z-20 w-60 rounded-lg border border-border bg-popover p-1.5 shadow-[0_8px_24px_-12px_rgba(25,35,59,0.22)] animate-in fade-in-0 zoom-in-95 duration-150"
             style={{
-              left: Math.min(Math.max(x(openGroup) - 120, 0), width - 240),
+              left: Math.max(0, Math.min(x(openGroup) - 120, width - 240)),
               bottom: HEIGHT - laneY + 6,
             }}
           >
@@ -497,6 +544,7 @@ export function MelonChart({
                 key={item.id}
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
                   setOpenGroup(null)
                   onMarkerSelect(item.id)
@@ -531,6 +579,12 @@ export function MelonChart({
           <span className="size-2 rotate-45 border-[1.5px] border-subtle bg-card" aria-hidden="true" />
           활동 기록
         </span>
+        {hasMutedMarkers && (
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rotate-45 border border-dashed border-subtle/70 bg-card" aria-hidden="true" />
+            목록 범위 밖
+          </span>
+        )}
       </div>
 
       <MelonAnalysisSummary

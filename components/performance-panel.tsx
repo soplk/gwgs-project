@@ -1,4 +1,5 @@
 import type { Activity, DateRange, ISODate, MelonChartData } from '@/lib/types'
+import type { CategoryFilter } from '@/lib/diary'
 import { MelonChart } from '@/components/melon-chart'
 
 interface PerformancePanelProps {
@@ -11,6 +12,8 @@ interface PerformancePanelProps {
   observationDate: ISODate | null
   onObservationChange: (date: ISODate | null) => void
   markers: Activity[]
+  activityCategory: CategoryFilter
+  visibleActivityIds: ReadonlySet<string>
   selectedActivityId: string | null
   onMarkerSelect: (id: string) => void
 }
@@ -25,6 +28,8 @@ export function PerformancePanel({
   observationDate,
   onObservationChange,
   markers,
+  activityCategory,
+  visibleActivityIds,
   selectedActivityId,
   onMarkerSelect,
 }: PerformancePanelProps) {
@@ -40,6 +45,8 @@ export function PerformancePanel({
         observationDate={observationDate}
         onObservationChange={onObservationChange}
         markers={markers}
+        activityCategory={activityCategory}
+        visibleActivityIds={visibleActivityIds}
         selectedActivityId={selectedActivityId}
         onMarkerSelect={onMarkerSelect}
       />

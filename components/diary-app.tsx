@@ -4,15 +4,19 @@ import { useState } from 'react'
 import { DEFAULT_ARTIST_ID } from '@/data/artists'
 import {
   type CategoryFilter,
+  type ContextDays,
+  type ContextWindow,
+  DEFAULT_CONTEXT_DAYS,
   filterByCategory,
   getActivities,
   getArtist,
+  getContextWindows,
   getPeriodOptions,
   getPerformance,
   getPeriodRange,
   getPeriodSummary,
   getSongs,
-  isInPeriod,
+  groupActivitiesByContext,
 } from '@/lib/diary'
 import type { DateRange, ISODate, PeriodId } from '@/lib/types'
 import { ActivityTimeline } from '@/components/activity-timeline'
@@ -29,6 +33,7 @@ export function DiaryApp() {
   const [category, setCategory] = useState<CategoryFilter>('all')
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [analysisRange, setAnalysisRange] = useState<DateRange | null>(null)
+  const [contextDays, setContextDays] = useState<ContextDays>(DEFAULT_CONTEXT_DAYS)
   const [observationDate, setObservationDate] = useState<ISODate | null>(null)
 
   const artist = getArtist(artistId)
@@ -41,14 +46,32 @@ export function DiaryApp() {
   const periodLabel = periods.find((option) => option.id === period)?.label ?? periods[0].label
   const range = getPeriodRange(period, artist, songId)
 
-  const periodActivities = allActivities.filter(({ date }) => isInPeriod(date, period))
-  const visibleActivities = filterByCategory(periodActivities, category)
+  const windows = getContextWindows(range, analysisRange, contextDays)
+  const groups = groupActivitiesByContext(allActivities, windows)
+  const visibleGroups = groups.map((group) => ({
+    ...group,
+    total: group.items.length,
+    items: filterByCategory(group.items, category),
+  }))
+  const visibleActivityIds = new Set(visibleGroups.flatMap(({ items }) => items.map(({ id }) => id)))
+  const contextActivities = groups.flatMap(({ items }) => items)
+
+  function closeHiddenActivity(nextWindows: readonly ContextWindow[], nextCategory = category) {
+    if (!expandedId) return
+    const activity = allActivities.find(({ id }) => id === expandedId)
+    if (!activity
+      || (nextCategory !== 'all' && activity.category !== nextCategory)
+      || !nextWindows.some(({ range }) => activity.date >= range.start && activity.date <= range.end)) {
+      setExpandedId(null)
+    }
+  }
 
   function resetSelection() {
     setPeriod('all')
     setCategory('all')
     setExpandedId(null)
     setAnalysisRange(null)
+    setContextDays(DEFAULT_CONTEXT_DAYS)
     setObservationDate(null)
   }
 
@@ -73,15 +96,22 @@ export function DiaryApp() {
     if (observationDate && (observationDate < nextRange.start || observationDate > nextRange.end)) {
       setObservationDate(null)
     }
-    if (!visibleActivities.some(({ id, date }) => id === expandedId && isInPeriod(date, next))) {
-      setExpandedId(null)
-    }
+    closeHiddenActivity(getContextWindows(nextRange, null))
+  }
+
+  function handleAnalysisRangeChange(next: DateRange | null) {
+    setAnalysisRange(next)
+    closeHiddenActivity(getContextWindows(range, next, contextDays))
+  }
+
+  function handleContextChange(next: ContextDays) {
+    setContextDays(next)
+    closeHiddenActivity(getContextWindows(range, analysisRange, next))
   }
 
   function handleCategoryChange(next: CategoryFilter) {
     setCategory(next)
-    const nextList = filterByCategory(periodActivities, next)
-    if (!nextList.some(({ id }) => id === expandedId)) setExpandedId(null)
+    closeHiddenActivity(windows, next)
   }
 
   function handleToggleActivity(id: string) {
@@ -89,9 +119,11 @@ export function DiaryApp() {
   }
 
   function handleMarkerSelect(id: string) {
+    if (!visibleActivityIds.has(id)) return
     setExpandedId(id)
     requestAnimationFrame(() => {
-      document.getElementById(`activity-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      document.getElementById(`activity-toggle-${id}`)?.focus({ preventScroll: true })
+      document.getElementById(`activity-${id}`)?.scrollIntoView({ block: 'start' })
     })
   }
 
@@ -125,10 +157,12 @@ export function DiaryApp() {
               periodLabel={periodLabel}
               range={range}
               analysisRange={analysisRange}
-              onAnalysisRangeChange={setAnalysisRange}
+              onAnalysisRangeChange={handleAnalysisRangeChange}
               observationDate={observationDate}
               onObservationChange={setObservationDate}
-              markers={visibleActivities}
+              markers={allActivities}
+              activityCategory={category}
+              visibleActivityIds={visibleActivityIds}
               selectedActivityId={expandedId}
               onMarkerSelect={handleMarkerSelect}
             />
@@ -137,8 +171,10 @@ export function DiaryApp() {
 
         {(song || allActivities.length > 0) && (
           <ActivityTimeline
-            activities={visibleActivities}
-            allPeriodActivities={periodActivities}
+            groups={visibleGroups}
+            contextActivities={contextActivities}
+            contextDays={contextDays}
+            onContextChange={handleContextChange}
             category={category}
             onCategoryChange={handleCategoryChange}
             expandedId={expandedId}

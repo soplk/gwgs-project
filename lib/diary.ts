@@ -24,7 +24,8 @@ export const contextDayOptions = [1, 3, 7] as const
 export type ContextDays = (typeof contextDayOptions)[number]
 export const DEFAULT_CONTEXT_DAYS: ContextDays = 3
 
-type ContextWindow = { key: 'all' | 'before' | 'during' | 'after'; range: DateRange }
+export type ContextWindow = { key: 'all' | 'before' | 'during' | 'after'; range: DateRange }
+export type ContextActivityGroup = ContextWindow & { items: Activity[] }
 
 const DAY = 86_400_000
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
@@ -126,7 +127,7 @@ function compareActivities(a: Activity, b: Activity) {
   return a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)
 }
 
-export function groupActivitiesByContext(list: readonly Activity[], windows: readonly ContextWindow[]) {
+export function groupActivitiesByContext(list: readonly Activity[], windows: readonly ContextWindow[]): ContextActivityGroup[] {
   return windows.map(({ key, range }) => ({
     key,
     range,

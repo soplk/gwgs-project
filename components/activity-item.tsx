@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { categoryLabels } from '@/data/activities'
-import { formatMonthDay, weekday } from '@/lib/diary'
+import { formatDate, formatMonthDay, weekday } from '@/lib/diary'
 import type { Activity, MelonObservation } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { ActivityDetail } from '@/components/activity-detail'
@@ -11,17 +11,22 @@ interface ActivityItemProps {
   expanded: boolean
   onToggle: () => void
   isLast: boolean
+  showFullDate: boolean
   melonObservations: MelonObservation[] | null
 }
 
-export function ActivityItem({ activity, expanded, onToggle, isLast, melonObservations }: ActivityItemProps) {
+export function ActivityItem({ activity, expanded, onToggle, isLast, showFullDate, melonObservations }: ActivityItemProps) {
   const panelId = `activity-panel-${activity.id}`
   const isCancelled = activity.status === 'cancelled'
 
   return (
     <li
       id={`activity-${activity.id}`}
-      className="grid scroll-mt-36 grid-cols-[44px_20px_minmax(0,1fr)] sm:grid-cols-[56px_24px_minmax(0,1fr)] md:scroll-mt-24"
+      className={cn(
+        'grid scroll-mt-36 md:scroll-mt-24',
+        showFullDate ? 'grid-cols-[88px_20px_minmax(0,1fr)] sm:grid-cols-[96px_24px_minmax(0,1fr)]'
+          : 'grid-cols-[44px_20px_minmax(0,1fr)] sm:grid-cols-[56px_24px_minmax(0,1fr)]',
+      )}
     >
       <div className="pt-4 text-right">
         <time
@@ -31,7 +36,7 @@ export function ActivityItem({ activity, expanded, onToggle, isLast, melonObserv
             expanded ? 'text-primary' : 'text-foreground',
           )}
         >
-          {formatMonthDay(activity.date)}
+          {showFullDate ? formatDate(activity.date) : formatMonthDay(activity.date)}
         </time>
         <span className="text-xs text-subtle">{weekday(activity.date)}</span>
       </div>
@@ -53,6 +58,7 @@ export function ActivityItem({ activity, expanded, onToggle, isLast, melonObserv
         )}
       >
         <button
+          id={`activity-toggle-${activity.id}`}
           type="button"
           aria-expanded={expanded}
           aria-controls={panelId}
