@@ -23,15 +23,15 @@ export function ArtistSearch({ currentArtistId, onSelect }: ArtistSearchProps) {
   function select(artistId: string) {
     onSelect(artistId)
     setQuery('')
+    setActiveIndex(0)
     setOpen(false)
-    inputRef.current?.blur()
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       setOpen(true)
-      setActiveIndex((i) => Math.min(i + 1, results.length - 1))
+      setActiveIndex((i) => open && results.length > 0 ? Math.min(i + 1, results.length - 1) : 0)
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
       setActiveIndex((i) => Math.max(i - 1, 0))
@@ -85,6 +85,7 @@ export function ArtistSearch({ currentArtistId, onSelect }: ArtistSearchProps) {
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             setQuery('')
+            setActiveIndex(0)
             inputRef.current?.focus()
           }}
           className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-subtle hover:bg-muted hover:text-foreground"

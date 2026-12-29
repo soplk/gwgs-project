@@ -1,23 +1,30 @@
+import { ChevronDown } from 'lucide-react'
 import { formatDate } from '@/lib/diary'
-import type { Artist, PeriodId } from '@/lib/types'
+import type { Artist, PeriodId, PeriodOption, Song } from '@/lib/types'
 import { PeriodSelector } from '@/components/period-selector'
 
 interface ArtistProfileProps {
   artist: Artist
+  songs: Song[]
+  song: Song | null
+  onSongChange: (songId: string) => void
   period: PeriodId
+  periods: PeriodOption[]
   onPeriodChange: (period: PeriodId) => void
 }
 
-export function ArtistProfile({ artist, period, onPeriodChange }: ArtistProfileProps) {
+export function ArtistProfile({ artist, songs, song, onSongChange, period, periods, onPeriodChange }: ArtistProfileProps) {
+  const coverage = song?.coverage ?? artist.coverage
   const meta = [
     { label: '데뷔', value: formatDate(artist.debutDate) },
     { label: '소속사', value: artist.agency ?? '미확인' },
     {
       label: '자료 수록 기간',
-      value: artist.coverage
-        ? `${formatDate(artist.coverage.start)} – ${formatDate(artist.coverage.end)}`
+      value: coverage
+        ? `${formatDate(coverage.start)} – ${formatDate(coverage.end)}`
         : '수록된 자료 없음',
     },
+    ...(song ? [{ label: '자료 확인일', value: formatDate(song.checkedAt) }] : []),
   ]
 
   return (
@@ -54,7 +61,33 @@ export function ArtistProfile({ artist, period, onPeriodChange }: ArtistProfileP
           ))}
         </dl>
       </div>
-      <PeriodSelector value={period} onChange={onPeriodChange} />
+      <div className="flex flex-wrap items-end gap-3">
+        {songs.length > 1 && song ? (
+          <label className="flex min-w-40 flex-col gap-1 text-sm text-muted-foreground">
+            곡 선택
+            <span className="relative">
+              <select
+                value={song.id}
+                onChange={(event) => onSongChange(event.target.value)}
+                className="h-10 w-full appearance-none rounded-lg border border-border bg-card pr-9 pl-3.5 text-base font-medium text-foreground hover:border-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {songs.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+              </select>
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
+            </span>
+          </label>
+        ) : (
+          <dl className="flex min-w-40 flex-col gap-1">
+            <dt className="text-sm text-muted-foreground">곡</dt>
+            <dd className="flex min-h-10 items-center rounded-lg border border-border bg-card px-3.5 font-medium">
+              {song?.title ?? '등록된 곡이 없습니다.'}
+            </dd>
+          </dl>
+        )}
+        {periods.length > 1 && (
+          <PeriodSelector key={song?.id ?? artist.id} options={periods} value={period} onChange={onPeriodChange} />
+        )}
+      </div>
     </section>
   )
 }

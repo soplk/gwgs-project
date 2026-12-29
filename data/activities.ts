@@ -1,3 +1,4 @@
+import { FIRST_LIGHT_ID, THE_CHASE_ID } from '@/data/songs'
 import type { Activity, ActivityCategory, ActivityStatus } from '@/lib/types'
 
 export const categoryLabels: Record<ActivityCategory, string> = {
@@ -22,6 +23,7 @@ export const activities: Activity[] = [
   {
     id: 'h2h-2025-02-24-debut',
     artistId: 'hearts2hearts',
+    songId: THE_CHASE_ID,
     date: '2025-02-24',
     category: 'release',
     status: 'done',
@@ -33,6 +35,7 @@ export const activities: Activity[] = [
   {
     id: 'h2h-2025-03-06-musicwave',
     artistId: 'hearts2hearts',
+    songId: null,
     date: '2025-03-06',
     category: 'fan',
     status: 'announced',
@@ -46,6 +49,7 @@ export const activities: Activity[] = [
   {
     id: 'ta-0210-trailer',
     artistId: 'team-a',
+    songId: null,
     date: '2025-02-10',
     category: 'content',
     status: 'done',
@@ -59,6 +63,7 @@ export const activities: Activity[] = [
   {
     id: 'ta-0217-album',
     artistId: 'team-a',
+    songId: FIRST_LIGHT_ID,
     date: '2025-02-17',
     category: 'release',
     status: 'done',
@@ -74,6 +79,7 @@ export const activities: Activity[] = [
   {
     id: 'ta-0217-showcase',
     artistId: 'team-a',
+    songId: null,
     date: '2025-02-17',
     category: 'broadcast',
     status: 'done',
@@ -85,6 +91,7 @@ export const activities: Activity[] = [
   {
     id: 'ta-0220-firststage',
     artistId: 'team-a',
+    songId: null,
     date: '2025-02-20',
     category: 'broadcast',
     status: 'done',
@@ -96,6 +103,7 @@ export const activities: Activity[] = [
   {
     id: 'ta-0226-fansign',
     artistId: 'team-a',
+    songId: null,
     date: '2025-02-26',
     category: 'fan',
     status: 'done',
@@ -107,6 +115,7 @@ export const activities: Activity[] = [
   {
     id: 'ta-0304-performance',
     artistId: 'team-a',
+    songId: FIRST_LIGHT_ID,
     date: '2025-03-04',
     category: 'content',
     status: 'done',
@@ -119,6 +128,7 @@ export const activities: Activity[] = [
   {
     id: 'ta-0311-candidate',
     artistId: 'team-a',
+    songId: null,
     date: '2025-03-11',
     category: 'broadcast',
     status: 'done',
@@ -130,6 +140,7 @@ export const activities: Activity[] = [
   {
     id: 'ta-0315-seoul',
     artistId: 'team-a',
+    songId: null,
     date: '2025-03-15',
     category: 'concert',
     status: 'done',
@@ -141,6 +152,7 @@ export const activities: Activity[] = [
   {
     id: 'ta-0322-busan',
     artistId: 'team-a',
+    songId: null,
     date: '2025-03-22',
     category: 'concert',
     status: 'done',
@@ -152,6 +164,7 @@ export const activities: Activity[] = [
   {
     id: 'ta-0329-taipei',
     artistId: 'team-a',
+    songId: null,
     date: '2025-03-29',
     category: 'concert',
     status: 'cancelled',

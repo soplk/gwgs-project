@@ -1,50 +1,101 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { categoryLabels } from '@/data/activities'
 import { formatDate, formatMonthDay, formatNumber, toTime } from '@/lib/diary'
-import type { Activity, ISODate, MelonChartData } from '@/lib/types'
+import { getDateAtFraction, getInclusiveDayCount, getMelonSeriesSegments } from '@/lib/melon'
+import type { Activity, DateRange, ISODate, MelonChartData } from '@/lib/types'
 import { useElementWidth } from '@/hooks/use-element-width'
 import { cn } from '@/lib/utils'
-import { ChartTooltip } from '@/components/chart-tooltip'
 import { CategoryIcon } from '@/components/activity-meta'
+import { MelonAnalysisControls, MelonAnalysisSummary } from '@/components/melon-analysis-range'
+import { MelonObservationDetail, melonRankLabel } from '@/components/melon-observation-detail'
 import { PanelSection } from '@/components/performance-panel'
 
 interface MelonChartProps {
   melon: MelonChartData | null
+  songTitle: string
   periodLabel: string
-  range: { start: ISODate; end: ISODate }
+  range: DateRange
+  analysisRange: DateRange | null
+  onAnalysisRangeChange: (range: DateRange | null) => void
+  observationDate: ISODate | null
+  onObservationChange: (date: ISODate | null) => void
   markers: Activity[]
   selectedActivityId: string | null
   onMarkerSelect: (id: string) => void
 }
 
-const M = { top: 18, right: 22, left: 40 }
-const PLOT_H = 196
+const M = { top: 28, right: 24, left: 74 }
+const USERS_H = 164
+const RANK_TOP = M.top + USERS_H + 44
+const RANK_H = 112
 const LANE_GAP = 14
 const LANE_H = 34
 const AXIS_H = 26
-const HEIGHT = M.top + PLOT_H + LANE_GAP + LANE_H + AXIS_H
-const Y_TICKS = [1, 20, 40, 60, 80, 100]
+const HEIGHT = RANK_TOP + RANK_H + LANE_GAP + LANE_H + AXIS_H
+const RANK_TICKS = [1, 25, 50, 75, 100]
 const MIN_TICK_GAP = 40
+const DRAG_THRESHOLD = 5
+const SERIES = [
+  { metric: 'sevenDayAverage', label: '7일 이동평균', style: 'stroke-teal-700', dash: '5 4' },
+  { metric: 'dailyUsers', label: '일간 이용자 수', style: 'stroke-primary', dash: undefined },
+  { metric: 'rank', label: '일간 순위', style: 'stroke-slate-600', dash: undefined },
+] as const
 
-export function MelonChart({ melon, periodLabel, range, markers, selectedActivityId, onMarkerSelect }: MelonChartProps) {
+function userTickStep(max: number) {
+  const interval = Math.max(max / 4, 1)
+  const order = 10 ** Math.floor(Math.log10(interval))
+  const factor = [1, 2, 2.5, 5, 10].find((value) => value * order >= interval) ?? 10
+  return Math.ceil(factor * order)
+}
+
+export function MelonChart({
+  melon,
+  songTitle,
+  periodLabel,
+  range,
+  analysisRange,
+  onAnalysisRangeChange,
+  observationDate,
+  onObservationChange,
+  markers,
+  selectedActivityId,
+  onMarkerSelect,
+}: MelonChartProps) {
   const { ref, width } = useElementWidth<HTMLDivElement>()
-  const [hoveredDate, setHoveredDate] = useState<ISODate | null>(null)
+  const detailId = useId()
   const [openGroup, setOpenGroup] = useState<ISODate | null>(null)
+  const [dragPreview, setDragPreview] = useState<DateRange | null>(null)
+  const drag = useRef<{ pointerId: number; clientX: number; date: ISODate; moved: boolean } | null>(null)
+  const suppressDragClick = useRef(false)
   const popoverRef = useRef<HTMLDivElement>(null)
+  const detailHeading = useRef<HTMLHeadingElement>(null)
+  const detailTrigger = useRef<HTMLElement | SVGElement | null>(null)
 
   const startT = toTime(range.start)
   const endT = toTime(range.end)
   const innerW = Math.max(width - M.left - M.right, 1)
-  const x = (date: ISODate) => M.left + ((toTime(date) - startT) / Math.max(endT - startT, 1)) * innerW
-  const y = (rank: number) => M.top + ((rank - 1) / 99) * PLOT_H
-  const laneY = M.top + PLOT_H + LANE_GAP
+  const x = (date: ISODate) =>
+    M.left + (endT === startT ? 0.5 : (toTime(date) - startT) / (endT - startT)) * innerW
+  const rankY = (rank: number) => RANK_TOP + ((rank - 1) / 99) * RANK_H
+  const laneY = RANK_TOP + RANK_H + LANE_GAP
   const laneMid = laneY + LANE_H / 2
+  const highlight = dragPreview ?? analysisRange
+  const halfDay = innerW / Math.max(getInclusiveDayCount(range) - 1, 1) / 2
+  const bandStart = highlight ? Math.max(M.left, x(highlight.start) - halfDay) : M.left
+  const bandEnd = highlight ? Math.min(M.left + innerW, x(highlight.end) + halfDay) : M.left
 
   const observations = (melon?.observations ?? [])
     .filter((o) => o.date >= range.start && o.date <= range.end)
-    .sort((a, b) => a.date.localeCompare(b.date))
+  const observation = observations.find(({ date }) => date === observationDate)
+  const observationsByDate = new Map(observations.map((entry) => [entry.date, entry]))
+  const hasUsers = observations.some(({ dailyUsers }) => dailyUsers !== null)
+  const rankedCount = observations.filter(({ rank }) => rank !== null).length
+  const mostUsers = observations.reduce((max, entry) => Math.max(max, entry.dailyUsers ?? 0, entry.sevenDayAverage ?? 0), 0)
+  const step = userTickStep(mostUsers)
+  const userTicks = [0, step, step * 2, step * 3, step * 4]
+  const usersY = (users: number) => M.top + USERS_H - (users / (step * 4)) * USERS_H
 
   const groups = Object.entries(
     markers
@@ -83,6 +134,70 @@ export function MelonChart({ melon, periodLabel, range, markers, selectedActivit
     }
   }, [openGroup])
 
+  useEffect(() => {
+    if (observationDate) detailHeading.current?.focus()
+  }, [observationDate])
+
+  function openObservation(date: ISODate, trigger: HTMLElement | SVGElement) {
+    detailTrigger.current = trigger
+    if (date === observationDate) detailHeading.current?.focus()
+    onObservationChange(date)
+  }
+
+  function closeObservation() {
+    onObservationChange(null)
+    detailTrigger.current?.focus()
+  }
+
+  function dateAtPointer(event: ReactPointerEvent<SVGSVGElement>) {
+    const { left } = event.currentTarget.getBoundingClientRect()
+    return getDateAtFraction(range, (event.clientX - left - M.left) / innerW)
+  }
+
+  function startDrag(event: ReactPointerEvent<SVGSVGElement>) {
+    if (!event.isPrimary || event.button !== 0) return
+    suppressDragClick.current = false
+    const { left, top } = event.currentTarget.getBoundingClientRect()
+    const localX = event.clientX - left
+    const localY = event.clientY - top
+    if (localX < M.left - 8 || localX > M.left + innerW + 8 || localY < M.top - 8 || localY > RANK_TOP + RANK_H + 8) return
+    drag.current = { pointerId: event.pointerId, clientX: event.clientX, date: dateAtPointer(event), moved: false }
+    // Capture on the hit element so a normal point click still reaches its button.
+    if (event.target instanceof SVGElement) event.target.setPointerCapture(event.pointerId)
+  }
+
+  function draggedRange(event: ReactPointerEvent<SVGSVGElement>, anchor: ISODate): DateRange {
+    const date = dateAtPointer(event)
+    return anchor <= date ? { start: anchor, end: date } : { start: date, end: anchor }
+  }
+
+  function moveDrag(event: ReactPointerEvent<SVGSVGElement>) {
+    const active = drag.current
+    if (!active || active.pointerId !== event.pointerId) return
+    if (!active.moved) {
+      if (Math.abs(event.clientX - active.clientX) < DRAG_THRESHOLD) return
+      active.moved = true
+    }
+    const next = draggedRange(event, active.date)
+    setDragPreview((previous) => previous?.start === next.start && previous.end === next.end ? previous : next)
+  }
+
+  function endDrag(event: ReactPointerEvent<SVGSVGElement>) {
+    const active = drag.current
+    if (!active || active.pointerId !== event.pointerId) return
+    drag.current = null
+    if (!active.moved) return
+    suppressDragClick.current = true
+    setDragPreview(null)
+    onAnalysisRangeChange(draggedRange(event, active.date))
+  }
+
+  function cancelDrag(event: ReactPointerEvent<SVGSVGElement>) {
+    if (drag.current?.pointerId !== event.pointerId) return
+    drag.current = null
+    setDragPreview(null)
+  }
+
   function handleGroup(date: ISODate, items: Activity[]) {
     if (items.length === 1) {
       setOpenGroup(null)
@@ -92,15 +207,14 @@ export function MelonChart({ melon, periodLabel, range, markers, selectedActivit
     }
   }
 
-  const hovered = observations.find((o) => o.date === hoveredDate) ?? null
   const openItems = groups.find(([d]) => d === openGroup)?.[1] ?? null
 
   return (
     <PanelSection
-      title="멜론 일간 순위"
+      title="멜론 일간 이용자 수와 순위"
       description={
         <>
-          대상 곡 <span className="font-medium text-foreground">{melon?.song ?? '미확인'}</span>
+          대상 곡 <span className="font-medium text-foreground">{songTitle}</span>
           <span className="mx-1.5 text-border" aria-hidden="true">
             |
           </span>
@@ -108,28 +222,82 @@ export function MelonChart({ melon, periodLabel, range, markers, selectedActivit
         </>
       }
     >
+      <MelonAnalysisControls
+        key={periodLabel}
+        limits={range}
+        selection={analysisRange}
+        onChange={onAnalysisRangeChange}
+      />
+
       <div ref={ref} className="relative" style={{ height: HEIGHT }}>
         {width > 0 && (
           <svg
             width={width}
             height={HEIGHT}
-            role="img"
-            aria-label={`멜론 일간 순위 관측 ${observations.length}건, 활동 기록 ${groups.length}개 날짜`}
-            className="block overflow-visible"
+            role="group"
+            aria-label={`멜론 일간 차트, 순위 관측 ${rankedCount}건, 활동 기록 ${groups.length}개 날짜`}
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={cancelDrag}
+            onLostPointerCapture={cancelDrag}
+            onClickCapture={(event) => {
+              if (event.detail > 0 && suppressDragClick.current) {
+                event.stopPropagation()
+                suppressDragClick.current = false
+              }
+            }}
+            className="block touch-pan-y overflow-visible select-none"
           >
-            {Y_TICKS.map((tick) => (
+            <rect x={M.left} y={M.top} width={innerW} height={RANK_TOP + RANK_H - M.top} fill="transparent" className="cursor-crosshair" />
+            {highlight && (
+              <rect
+                data-analysis-band
+                aria-hidden="true"
+                x={bandStart}
+                y={M.top}
+                width={bandEnd - bandStart}
+                height={laneY + LANE_H - M.top}
+                className="pointer-events-none fill-primary/10 stroke-primary/25"
+              />
+            )}
+            <text x={M.left} y={M.top - 12} className="fill-muted-foreground text-xs font-semibold">
+              이용자 수 (명)
+            </text>
+            {userTicks.map((tick) => (
               <g key={tick}>
                 <line
                   x1={M.left}
                   x2={width - M.right}
-                  y1={y(tick)}
-                  y2={y(tick)}
+                  y1={usersY(tick)}
+                  y2={usersY(tick)}
+                  className="stroke-border"
+                  strokeDasharray={tick === 0 ? undefined : '2 4'}
+                />
+                {hasUsers && (
+                  <text x={M.left - 10} y={usersY(tick)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-xs tabular-nums">
+                    {formatNumber(tick)}
+                  </text>
+                )}
+              </g>
+            ))}
+
+            <text x={M.left} y={RANK_TOP - 12} className="fill-muted-foreground text-xs font-semibold">
+              일간 순위
+            </text>
+            {RANK_TICKS.map((tick) => (
+              <g key={tick}>
+                <line
+                  x1={M.left}
+                  x2={width - M.right}
+                  y1={rankY(tick)}
+                  y2={rankY(tick)}
                   className="stroke-border"
                   strokeDasharray={tick === 1 ? undefined : '2 4'}
                 />
                 <text
                   x={M.left - 10}
-                  y={y(tick)}
+                  y={rankY(tick)}
                   dy="0.32em"
                   textAnchor="end"
                   className="fill-subtle text-[11px] tabular-nums"
@@ -139,18 +307,27 @@ export function MelonChart({ melon, periodLabel, range, markers, selectedActivit
               </g>
             ))}
 
+            {observationDate && (
+              <line
+                x1={x(observationDate)}
+                x2={x(observationDate)}
+                y1={M.top}
+                y2={RANK_TOP + RANK_H}
+                className="pointer-events-none stroke-primary/50"
+              />
+            )}
             {selectedDate && (
               <line
                 x1={x(selectedDate)}
                 x2={x(selectedDate)}
-                y1={M.top}
+                y1={laneY}
                 y2={laneMid}
                 className="stroke-primary/50"
                 strokeDasharray="3 3"
               />
             )}
 
-            <rect x={M.left - 6} y={laneY} width={innerW + 12} height={LANE_H} rx={8} className="fill-muted" />
+            <rect x={M.left - 6} y={laneY} width={innerW + 12} height={LANE_H} rx={8} className="fill-muted/70" />
             <text x={M.left - 10} y={laneMid} dy="0.32em" textAnchor="end" className="fill-subtle text-[11px]">
               활동
             </text>
@@ -206,45 +383,58 @@ export function MelonChart({ melon, periodLabel, range, markers, selectedActivit
               )
             })}
 
-            {observations.map((o) => {
-              const cx = x(o.date)
-              const cy = y(o.rank)
-              const active = hoveredDate === o.date
+            {SERIES.map(({ metric, label, style, dash }) => {
+              const segments = getMelonSeriesSegments(observations, metric)
+              const y = metric === 'rank' ? rankY : usersY
               return (
-                <g
-                  key={o.date}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${formatDate(o.date)} ${o.rank}위, 일간 이용자 ${formatNumber(o.dailyUsers, '명')}`}
-                  onMouseEnter={() => setHoveredDate(o.date)}
-                  onMouseLeave={() => setHoveredDate(null)}
-                  onFocus={() => setHoveredDate(o.date)}
-                  onBlur={() => setHoveredDate(null)}
-                  onClick={() => setHoveredDate((d) => (d === o.date ? null : o.date))}
-                  className="group cursor-pointer outline-none"
-                >
-                  <circle cx={cx} cy={cy} r={13} fill="transparent" />
-                  <circle
-                    cx={cx}
-                    cy={cy}
-                    r={active ? 6.5 : 5}
-                    strokeWidth={2}
-                    className={cn(
-                      'stroke-primary transition-all duration-200 group-focus-visible:stroke-ring',
-                      active ? 'fill-primary' : 'fill-card',
-                    )}
-                  />
-                  <text
-                    x={cx}
-                    y={cy - 11}
-                    textAnchor="middle"
-                    className={cn(
-                      'text-[11px] font-semibold tabular-nums',
-                      active ? 'fill-primary' : 'fill-foreground',
-                    )}
-                  >
-                    {o.rank}
-                  </text>
+                <g key={metric} data-series={metric}>
+                  {segments.filter((segment) => segment.length > 1).map((segment) => (
+                    <polyline
+                      key={segment[0].date}
+                      points={segment.map(({ date, value }) => `${x(date)},${y(value)}`).join(' ')}
+                      fill="none"
+                      strokeWidth={2}
+                      strokeDasharray={dash}
+                      className={cn('pointer-events-none', style)}
+                    />
+                  ))}
+                  {segments.flat().map(({ date, value }) => {
+                    const active = observationDate === date
+                    const primaryPoint = metric === 'dailyUsers'
+                      || (metric === 'rank' && observationsByDate.get(date)?.dailyUsers === null)
+                    const valueLabel = formatNumber(Math.round(value), metric === 'rank' ? '위' : '명')
+                    return (
+                      <g
+                        key={date}
+                        role="button"
+                        tabIndex={primaryPoint ? 0 : -1}
+                        aria-label={`${formatDate(date)} ${label} ${valueLabel}, 관측 상세 열기`}
+                        aria-expanded={active}
+                        aria-controls={active ? detailId : undefined}
+                        onClick={(event) => openObservation(date, event.currentTarget)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            openObservation(date, event.currentTarget)
+                          }
+                        }}
+                        className="group cursor-pointer outline-none"
+                      >
+                        <circle cx={x(date)} cy={y(value)} r={9} fill="transparent" />
+                        <circle
+                          cx={x(date)}
+                          cy={y(value)}
+                          r={active ? 5.5 : 3.5}
+                          strokeWidth={2}
+                          className={cn(
+                            'pointer-events-none group-hover:stroke-[3px] group-focus-visible:stroke-[4px]',
+                            style,
+                            active ? 'fill-accent' : 'fill-card',
+                          )}
+                        />
+                      </g>
+                    )
+                  })}
                 </g>
               )
             })}
@@ -257,7 +447,7 @@ export function MelonChart({ melon, periodLabel, range, markers, selectedActivit
                 textAnchor="middle"
                 className={cn(
                   'text-[11px] tabular-nums',
-                  date === selectedDate ? 'fill-primary font-semibold' : 'fill-subtle',
+                  date === observationDate ? 'fill-primary font-semibold' : 'fill-subtle',
                 )}
               >
                 {formatMonthDay(date)}
@@ -266,19 +456,26 @@ export function MelonChart({ melon, periodLabel, range, markers, selectedActivit
           </svg>
         )}
 
-        {width > 0 && observations.length === 0 && (
+        {width > 0 && !hasUsers && (
           <div
-            className="absolute flex items-center justify-center"
-            style={{ left: M.left, right: M.right, top: M.top, height: PLOT_H }}
+            className="pointer-events-none absolute flex items-center justify-center"
+            style={{ left: M.left, right: M.right, top: M.top, height: USERS_H }}
+          >
+            <p className="rounded-md bg-card px-3 py-1.5 text-sm text-muted-foreground">
+              이 기간에 확인한 이용자 수가 없어요.
+            </p>
+          </div>
+        )}
+
+        {width > 0 && rankedCount === 0 && (
+          <div
+            className="pointer-events-none absolute flex items-center justify-center"
+            style={{ left: M.left, right: M.right, top: RANK_TOP, height: RANK_H }}
           >
             <p className="rounded-md bg-card px-3 py-1.5 text-sm text-muted-foreground">
               이 기간에 확인한 순위가 없어요.
             </p>
           </div>
-        )}
-
-        {hovered && (
-          <ChartTooltip observation={hovered} x={x(hovered.date)} y={y(hovered.rank)} containerWidth={width} />
         )}
 
         {openGroup && openItems && (
@@ -317,21 +514,38 @@ export function MelonChart({ melon, periodLabel, range, markers, selectedActivit
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full border-2 border-primary bg-card" aria-hidden="true" />
-          순위 관측값
+          <span className="w-4 border-t-2 border-primary" aria-hidden="true" />
+          일간 이용자 수
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-4 border-t-2 border-dashed border-teal-700" aria-hidden="true" />
+          7일 이동평균
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-full border-2 border-slate-600 bg-card" aria-hidden="true" />
+          일간 순위
         </span>
         <span className="flex items-center gap-1.5">
           <span className="size-2 rotate-45 border-[1.5px] border-subtle bg-card" aria-hidden="true" />
-          활동 기록 (누르면 상세로 이동)
+          활동 기록
         </span>
-        <span className="text-subtle">관측일만 표시 · 선으로 잇지 않음</span>
       </div>
+
+      <MelonAnalysisSummary
+        range={analysisRange ?? range}
+        selected={analysisRange !== null}
+        observations={observations}
+      />
+
+      {observation && (
+        <MelonObservationDetail id={detailId} observation={observation} headingRef={detailHeading} onClose={closeObservation} />
+      )}
 
       {observations.length > 0 && (
         <table className="mt-4 w-full text-sm">
-          <caption className="sr-only">멜론 일간 순위 관측값</caption>
+          <caption className="sr-only">멜론 일간 관측값</caption>
           <thead>
             <tr className="border-b border-border text-left text-xs text-subtle">
               <th scope="col" className="py-2 font-medium">
@@ -341,7 +555,7 @@ export function MelonChart({ melon, periodLabel, range, markers, selectedActivit
                 일간 순위
               </th>
               <th scope="col" className="py-2 text-right font-medium">
-                일간 이용자
+                일간 이용자 수
               </th>
             </tr>
           </thead>
@@ -349,15 +563,24 @@ export function MelonChart({ melon, periodLabel, range, markers, selectedActivit
             {observations.map((o) => (
               <tr
                 key={o.date}
-                onMouseEnter={() => setHoveredDate(o.date)}
-                onMouseLeave={() => setHoveredDate(null)}
                 className={cn(
                   'border-b border-border last:border-0 transition-colors duration-150',
-                  hoveredDate === o.date && 'bg-accent',
+                  observationDate === o.date && 'bg-accent',
                 )}
               >
-                <td className="py-2.5 text-muted-foreground tabular-nums">{formatDate(o.date)}</td>
-                <td className="py-2.5 text-right font-semibold text-foreground tabular-nums">{o.rank}위</td>
+                <th scope="row" className="py-1 text-left font-medium tabular-nums">
+                  <button
+                    type="button"
+                    aria-label={`${formatDate(o.date)} 관측 상세 열기`}
+                    aria-expanded={observationDate === o.date}
+                    aria-controls={observationDate === o.date ? detailId : undefined}
+                    onClick={(event) => openObservation(o.date, event.currentTarget)}
+                    className="min-h-8 rounded px-1.5 text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <time dateTime={o.date}>{formatDate(o.date)}</time>
+                  </button>
+                </th>
+                <td className="py-2.5 text-right font-semibold text-foreground tabular-nums">{melonRankLabel(o)}</td>
                 <td className="py-2.5 text-right text-foreground tabular-nums">{formatNumber(o.dailyUsers, '명')}</td>
               </tr>
             ))}

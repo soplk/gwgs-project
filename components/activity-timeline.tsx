@@ -1,4 +1,3 @@
-import { ArrowDownRight } from 'lucide-react'
 import { type CategoryFilter, groupByMonth } from '@/lib/diary'
 import type { Activity, MelonObservation } from '@/lib/types'
 import { ActivityFilter } from '@/components/activity-filter'
@@ -31,19 +30,10 @@ export function ActivityTimeline({
       aria-labelledby="timeline-title"
       className="min-w-0 rounded-xl border border-border bg-card px-4 py-5 sm:px-6 sm:py-6"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="timeline-title" className="text-lg font-semibold text-foreground lg:text-xl">
-          활동 연혁
-          <span className="ml-2 text-sm font-normal text-subtle tabular-nums">{activities.length}건</span>
-        </h2>
-        <a
-          href="#performance"
-          className="flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring min-[960px]:hidden"
-        >
-          성과 보기
-          <ArrowDownRight className="size-4" aria-hidden="true" />
-        </a>
-      </div>
+      <h2 id="timeline-title" className="text-lg font-semibold text-foreground lg:text-xl">
+        활동 연혁
+        <span className="ml-2 text-sm font-normal text-subtle tabular-nums">{activities.length}건</span>
+      </h2>
 
       <ActivityFilter value={category} onChange={onCategoryChange} activities={allPeriodActivities} />
 

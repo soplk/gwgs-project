@@ -7,42 +7,15 @@ export const youtubeTypeLabels: Record<YoutubeContentType, string> = {
   shorts: '쇼츠',
 }
 
-export const performances: ArtistPerformance[] = [
+export const performances: Omit<ArtistPerformance, 'melon'>[] = [
   {
     artistId: 'hearts2hearts',
-    melon: {
-      song: 'The Chase',
-      observations: [
-        { date: '2025-03-03', rank: 100, dailyUsers: 46600, source: '멜론 일간 차트' },
-        { date: '2025-03-24', rank: 34, dailyUsers: 89571, source: '멜론 일간 차트' },
-        { date: '2025-03-31', rank: 36, dailyUsers: 85918, source: '멜론 일간 차트' },
-      ],
-    },
     youtube: null,
     albums: [{ title: 'The Chase', releaseDate: '2025-02-24', firstWeekSales: null, baseDate: null }],
     concerts: null,
   },
   {
-    artistId: 'enhypen',
-    melon: null,
-    youtube: null,
-    albums: null,
-    concerts: null,
-  },
-  {
     artistId: 'team-a',
-    melon: {
-      song: 'First Light',
-      observations: [
-        { date: '2025-02-18', rank: 88, dailyUsers: 38210, source: '샘플 데이터' },
-        { date: '2025-02-21', rank: 72, dailyUsers: 45930, source: '샘플 데이터' },
-        { date: '2025-02-28', rank: 61, dailyUsers: 51120, source: '샘플 데이터' },
-        { date: '2025-03-05', rank: 47, dailyUsers: 62480, source: '샘플 데이터' },
-        { date: '2025-03-12', rank: 29, dailyUsers: 94350, source: '샘플 데이터' },
-        { date: '2025-03-19', rank: 33, dailyUsers: 90120, source: '샘플 데이터' },
-        { date: '2025-03-26', rank: 41, dailyUsers: 78640, source: '샘플 데이터' },
-      ],
-    },
     youtube: {
       baseDate: '2025-03-31',
       videos: [
@@ -81,8 +54,7 @@ export const performances: ArtistPerformance[] = [
 export const dataSources: Record<string, DataSource[]> = {
   hearts2hearts: [
     { label: '활동 연혁', description: '공식 발표 및 매체 보도 수동 기록' },
-    { label: '멜론 일간 순위', description: '멜론 일간 차트 관측값 3건' },
-    { label: '유튜브 · 음반 · 공연', description: '미수집' },
+    { label: '멜론 일간 순위', description: '멜론 일간 차트 관측 기록' },
   ],
   enhypen: [{ label: '전체 항목', description: '수록된 자료 없음' }],
   'team-a': [

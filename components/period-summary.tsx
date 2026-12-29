@@ -1,21 +1,20 @@
 interface PeriodSummaryProps {
+  artistName: string
+  songTitle: string
   summary: string | null
   periodLabel: string
 }
 
-export function PeriodSummary({ summary, periodLabel }: PeriodSummaryProps) {
+export function PeriodSummary({ artistName, songTitle, summary, periodLabel }: PeriodSummaryProps) {
   return (
     <section
       aria-labelledby="period-summary-title"
       className="rounded-xl border border-primary/15 bg-accent px-5 py-4 lg:px-6"
     >
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="period-summary-title" className="text-[15px] font-semibold text-foreground">
-          이번 기간 요약
-          <span className="ml-2 font-normal text-muted-foreground">{periodLabel}</span>
-        </h2>
-        <span className="rounded-md bg-card px-2 py-0.5 text-xs font-medium text-accent-foreground">기본 요약</span>
-      </div>
+      <h2 id="period-summary-title" className="text-base font-semibold text-foreground">기본 요약</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {artistName} 〈{songTitle}〉 · {periodLabel}
+      </p>
       <p className="mt-2 text-base leading-relaxed text-pretty text-foreground">
         {summary ?? '이 기간에 정리된 활동 기록이 없어 요약을 제공하지 않아요.'}
       </p>

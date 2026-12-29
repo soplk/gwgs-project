@@ -1,6 +1,9 @@
 import { activities } from '@/data/activities'
-import { artists, periodSummaries } from '@/data/artists'
+import { artists } from '@/data/artists'
+import { melonObservationsBySong } from '@/data/melon-observations'
 import { performances } from '@/data/performances'
+import { songs } from '@/data/songs'
+import { calculateMelonMetrics } from '@/lib/melon'
 import type {
   Activity,
   ActivityCategory,
@@ -8,15 +11,11 @@ import type {
   ArtistPerformance,
   ISODate,
   MelonObservation,
+  MonthId,
   PeriodId,
   PeriodOption,
+  Song,
 } from '@/lib/types'
-
-export const periodOptions: PeriodOption[] = [
-  { id: 'all', label: '전체 기간' },
-  { id: '2025-03', label: '2025년 3월' },
-  { id: '2025-02', label: '2025년 2월' },
-]
 
 export type CategoryFilter = 'all' | ActivityCategory
 
@@ -62,39 +61,76 @@ export function getArtist(id: string) {
   return artists.find((artist) => artist.id === id) ?? artists[0]
 }
 
-export function getPerformance(artistId: string): ArtistPerformance {
-  return (
-    performances.find((p) => p.artistId === artistId) ?? {
-      artistId,
-      melon: null,
-      youtube: null,
-      albums: null,
-      concerts: null,
-    }
+export function getSongs(artistId: string): Song[] {
+  return songs.filter((song) => song.artistId === artistId)
+}
+
+function getSong(artistId: string, songId?: string | null) {
+  return songs.find(
+    (song) => song.artistId === artistId && (songId === undefined || song.id === songId),
   )
 }
 
-export function getPeriodSummary(artistId: string, period: PeriodId) {
-  return periodSummaries[artistId]?.[period] ?? null
+export function getPerformance(artistId: string, songId?: string | null): ArtistPerformance {
+  const performance = performances.find((entry) => entry.artistId === artistId)
+  const song = getSong(artistId, songId)
+  const observations = song ? melonObservationsBySong[song.id] : undefined
+  const sourceId = observations?.[0]?.sourceId
+
+  return {
+    artistId,
+    melon: song && observations && sourceId
+      ? { song: song.title, observations: calculateMelonMetrics(observations.filter((entry) => entry.sourceId === sourceId)) }
+      : null,
+    youtube: performance?.youtube ?? null,
+    albums: performance?.albums ?? null,
+    concerts: performance?.concerts ?? null,
+  }
+}
+
+export function getPeriodSummary(artistId: string, period: PeriodId, songId?: string | null) {
+  return getSong(artistId, songId)?.periodSummaries[period] ?? null
 }
 
 export function isInPeriod(date: ISODate, period: PeriodId) {
   return period === 'all' || date.startsWith(period)
 }
 
-function lastDayOfMonth(period: Exclude<PeriodId, 'all'>) {
+export function getPeriodOptions(activities: readonly Activity[], observations: readonly MelonObservation[]): PeriodOption[] {
+  const months = new Set<MonthId>()
+  for (const { date } of [...activities, ...observations]) {
+    months.add(date.slice(0, 7) as MonthId)
+  }
+
+  return [
+    { id: 'all', label: '전체 기간' },
+    ...Array.from(months).sort().reverse().map((id) => {
+      const [year, month] = id.split('-')
+      return { id, label: `${year}년 ${Number(month)}월` }
+    }),
+  ]
+}
+
+function lastDayOfMonth(period: MonthId) {
   const [y, m] = period.split('-').map(Number)
   return new Date(Date.UTC(y, m, 0)).getUTCDate()
 }
 
-export function getPeriodRange(period: PeriodId, artist: Artist): { start: ISODate; end: ISODate } {
-  if (period === 'all') return artist.coverage ?? { start: '2025-02-01', end: '2025-03-31' }
+export function getPeriodRange(period: PeriodId, artist: Artist, songId?: string | null): { start: ISODate; end: ISODate } {
+  if (period === 'all') {
+    return getSong(artist.id, songId)?.coverage ?? artist.coverage ?? { start: '2025-02-01', end: '2025-03-31' }
+  }
   return { start: `${period}-01`, end: `${period}-${String(lastDayOfMonth(period)).padStart(2, '0')}` }
 }
 
-export function getActivities(artistId: string, period: PeriodId) {
+export function getActivities(artistId: string, period: PeriodId, songId?: string | null) {
+  const selectedSongId = getSong(artistId, songId)?.id
   return activities
-    .filter((a) => a.artistId === artistId && isInPeriod(a.date, period))
+    .filter((activity) =>
+      activity.artistId === artistId &&
+      (activity.songId === null || activity.songId === selectedSongId) &&
+      isInPeriod(activity.date, period),
+    )
     .sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)))
 }
 
@@ -119,7 +155,8 @@ export function groupByMonth(list: Activity[]) {
 
 export function getAdjacentObservations(date: ISODate, observations: MelonObservation[]) {
   const t = toTime(date)
-  const sorted = [...observations].sort((a, b) => a.date.localeCompare(b.date))
+  const sorted = observations.filter((observation) => observation.status === 'charted')
+    .sort((a, b) => a.date.localeCompare(b.date))
   const before = [...sorted].reverse().find((o) => toTime(o.date) <= t) ?? null
   const after = sorted.find((o) => toTime(o.date) > t) ?? null
   return { before, after, daysAfter: after ? Math.round((toTime(after.date) - t) / DAY) : null }

@@ -1,41 +1,48 @@
-import type { Activity, ArtistPerformance, ISODate, PeriodId } from '@/lib/types'
-import { AlbumPerformance } from '@/components/album-performance'
-import { ConcertPerformance } from '@/components/concert-performance'
+import type { Activity, DateRange, ISODate, MelonChartData } from '@/lib/types'
 import { MelonChart } from '@/components/melon-chart'
-import { YoutubePerformance } from '@/components/youtube-performance'
 
 interface PerformancePanelProps {
-  performance: ArtistPerformance
-  period: PeriodId
+  melon: MelonChartData | null
+  songTitle: string
   periodLabel: string
-  range: { start: ISODate; end: ISODate }
+  range: DateRange
+  analysisRange: DateRange | null
+  onAnalysisRangeChange: (range: DateRange | null) => void
+  observationDate: ISODate | null
+  onObservationChange: (date: ISODate | null) => void
   markers: Activity[]
   selectedActivityId: string | null
   onMarkerSelect: (id: string) => void
 }
 
 export function PerformancePanel({
-  performance,
-  period,
+  melon,
+  songTitle,
   periodLabel,
   range,
+  analysisRange,
+  onAnalysisRangeChange,
+  observationDate,
+  onObservationChange,
   markers,
   selectedActivityId,
   onMarkerSelect,
 }: PerformancePanelProps) {
   return (
-    <section id="performance" aria-label="성과" className="flex min-w-0 scroll-mt-36 flex-col gap-6 md:scroll-mt-24">
+    <section aria-label="음원 성과" className="min-w-0">
       <MelonChart
-        melon={performance.melon}
+        melon={melon}
+        songTitle={songTitle}
         periodLabel={periodLabel}
         range={range}
+        analysisRange={analysisRange}
+        onAnalysisRangeChange={onAnalysisRangeChange}
+        observationDate={observationDate}
+        onObservationChange={onObservationChange}
         markers={markers}
         selectedActivityId={selectedActivityId}
         onMarkerSelect={onMarkerSelect}
       />
-      <YoutubePerformance youtube={performance.youtube} period={period} />
-      <AlbumPerformance albums={performance.albums} period={period} />
-      <ConcertPerformance concerts={performance.concerts} period={period} />
     </section>
   )
 }

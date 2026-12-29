@@ -1,6 +1,13 @@
 export type ISODate = string
 
-export type PeriodId = 'all' | '2025-03' | '2025-02'
+export interface DateRange {
+  start: ISODate
+  end: ISODate
+}
+
+export type MonthId = `${number}-${number}`
+
+export type PeriodId = 'all' | MonthId
 
 export interface PeriodOption {
   id: PeriodId
@@ -18,6 +25,16 @@ export interface Artist {
   isFictional?: boolean
 }
 
+export interface Song {
+  id: string
+  artistId: string
+  title: string
+  releaseDate: ISODate
+  coverage: { start: ISODate; end: ISODate }
+  checkedAt: ISODate | null
+  periodSummaries: Partial<Record<PeriodId, string>>
+}
+
 export type ActivityCategory = 'release' | 'content' | 'broadcast' | 'fan' | 'concert'
 
 export type ActivityStatus = 'done' | 'announced' | 'scheduled' | 'cancelled' | 'unverified'
@@ -32,6 +49,7 @@ export interface ArticleRef {
 export interface Activity {
   id: string
   artistId: string
+  songId: string | null
   date: ISODate
   category: ActivityCategory
   status: ActivityStatus
@@ -43,16 +61,37 @@ export interface Activity {
   articles: ArticleRef[]
 }
 
-export interface MelonObservation {
+interface MelonObservationBase {
   date: ISODate
+  sourceId: string
+  source: string
+  sourceUrl: string | null
+  checkedAt: ISODate | null
+}
+
+export interface ChartedMelonObservation extends MelonObservationBase {
+  status: 'charted'
   rank: number
   dailyUsers: number | null
-  source: string
+}
+
+export interface UnavailableMelonObservation extends MelonObservationBase {
+  status: 'outside-chart' | 'unverified'
+  rank: null
+  dailyUsers: null
+}
+
+export type MelonObservation = ChartedMelonObservation | UnavailableMelonObservation
+
+export type MelonObservationWithMetrics = MelonObservation & {
+  dailyChange: number | null
+  dailyChangeRate: number | null
+  sevenDayAverage: number | null
 }
 
 export interface MelonChartData {
   song: string
-  observations: MelonObservation[]
+  observations: MelonObservationWithMetrics[]
 }
 
 export type YoutubeContentType = 'original' | 'behind' | 'performance' | 'shorts'

@@ -1,9 +1,10 @@
 import { dataSources } from '@/data/performances'
 import { formatDate } from '@/lib/diary'
-import type { Artist } from '@/lib/types'
+import type { Artist, Song } from '@/lib/types'
 
-export function Footer({ artist }: { artist: Artist }) {
+export function Footer({ artist, song }: { artist: Artist; song: Song | null }) {
   const sources = dataSources[artist.id] ?? []
+  const coverage = song?.coverage ?? artist.coverage
 
   return (
     <footer className="border-t border-border bg-card">
@@ -22,8 +23,8 @@ export function Footer({ artist }: { artist: Artist }) {
         <div>
           <h2 className="text-xs font-semibold tracking-wider text-subtle">COVERAGE</h2>
           <p className="mt-2 text-sm text-foreground tabular-nums">
-            {artist.coverage
-              ? `${formatDate(artist.coverage.start)} – ${formatDate(artist.coverage.end)}`
+            {coverage
+              ? `${formatDate(coverage.start)} – ${formatDate(coverage.end)}`
               : '수록된 자료 없음'}
           </p>
         </div>
