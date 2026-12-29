@@ -6,6 +6,7 @@
 | --- | --- |
 | [Streaming Performance PRD v1.1](k-pop-artist-activity-diary-streaming-performance-prd-v1.1.docx) | 최신 요구사항과 기능·검수 기준 |
 | [MVP Plan v1.1](k-pop-artist-activity-diary-mvp-plan-v1.1.docx) | 구현 순서, 현재 코드와 목표 범위의 차이 |
+| [개발 페이즈 계획 v1.1](k-pop-artist-activity-diary-development-phases-v1.1.md) | 페이즈별 선행 작업, 산출물, 완료 기준과 착수 전 결정 사항 |
 | [UI Wireframes](k-pop-artist-activity-diary-ui-wireframes.docx) | PRD v1.1의 PC 화면과 상태 전환 |
 | [Project Concept](k-pop-artist-activity-diary-project-concept.docx) | 제품의 출발점, 첫 시제품의 범위, 후속 아이디어 |
 
