@@ -26,6 +26,7 @@ export const DEFAULT_CONTEXT_DAYS: ContextDays = 3
 
 export type ContextWindow = { key: 'all' | 'before' | 'during' | 'after'; range: DateRange }
 export type ContextActivityGroup = ContextWindow & { items: Activity[] }
+export const contextLabels = { all: '조회 기간 전체', before: '구간 전', during: '구간 중', after: '구간 후' }
 
 const DAY = 86_400_000
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
@@ -38,6 +39,10 @@ export function toTime(date: ISODate) {
 export function formatDate(date: ISODate | null | undefined) {
   if (!date) return '미확인'
   return date.replaceAll('-', '.')
+}
+
+export function formatDateRange({ start, end }: DateRange) {
+  return start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`
 }
 
 export function formatMonthDay(date: ISODate) {
@@ -104,7 +109,7 @@ export function isInPeriod(date: ISODate, period: PeriodId) {
   return period === 'all' || date.startsWith(period)
 }
 
-function shiftDate(date: ISODate, days: number): ISODate {
+export function shiftDate(date: ISODate, days: number): ISODate {
   return new Date(toTime(date) + days * DAY).toISOString().slice(0, 10)
 }
 

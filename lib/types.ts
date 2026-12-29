@@ -38,6 +38,7 @@ export interface Song {
 export type ActivityCategory = 'release' | 'content' | 'broadcast' | 'fan' | 'concert'
 
 export type ActivityStatus = 'done' | 'announced' | 'scheduled' | 'cancelled' | 'unverified'
+export type EvidencePerspective = 'activity-strategy' | 'listening-motivation' | 'artist-competitiveness'
 
 export interface ActivitySource {
   title: string | null
@@ -61,6 +62,52 @@ export interface Activity {
   caveat?: string
   officialSources?: ActivitySource[]
   articles: ActivitySource[]
+  perspectives?: readonly Exclude<EvidencePerspective, 'listening-motivation'>[]
+}
+
+export type ReactionSourceType = 'community' | 'sns'
+
+export type ListeningEvidence =
+  | { kind: 'stated-motive'; behavior: string; reason: string }
+  | { kind: 'prior-listening'; behavior: string }
+
+interface ReactionPost {
+  id: string
+  platform: string
+  sourceType: ReactionSourceType
+  publishedAt: ISODate | null
+}
+
+export interface ReactionOriginal extends ReactionPost {
+  kind: 'original'
+  artistId: string
+  songId: string
+  checkedAt: ISODate
+  sourceUrl: string
+  summary: string
+  topics: readonly string[]
+  perspectives: readonly EvidencePerspective[]
+  listeningEvidence?: ListeningEvidence
+  relatedActivityIds: readonly string[]
+}
+
+export interface ReactionRepost extends ReactionPost {
+  kind: 'repost'
+  originalId: string
+}
+
+export interface ReactionSurvey {
+  artistId: string
+  songId: string
+  platform: string
+  sourceType: ReactionSourceType
+  range: DateRange
+  checkedAt: ISODate
+}
+
+export interface ReactionData {
+  posts: readonly (ReactionOriginal | ReactionRepost)[]
+  surveys: readonly ReactionSurvey[]
 }
 
 interface MelonObservationBase {

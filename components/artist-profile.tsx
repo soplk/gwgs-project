@@ -1,4 +1,5 @@
 import { ChevronDown } from 'lucide-react'
+import { useId } from 'react'
 import { formatDate } from '@/lib/diary'
 import type { Artist, PeriodId, PeriodOption, Song } from '@/lib/types'
 import { PeriodSelector } from '@/components/period-selector'
@@ -14,6 +15,7 @@ interface ArtistProfileProps {
 }
 
 export function ArtistProfile({ artist, songs, song, onSongChange, period, periods, onPeriodChange }: ArtistProfileProps) {
+  const songSelectId = useId()
   const coverage = song?.coverage ?? artist.coverage
   const meta = [
     { label: '데뷔', value: formatDate(artist.debutDate) },
@@ -63,10 +65,11 @@ export function ArtistProfile({ artist, songs, song, onSongChange, period, perio
       </div>
       <div className="flex flex-wrap items-end gap-3">
         {songs.length > 1 && song ? (
-          <label className="flex min-w-40 flex-col gap-1 text-sm text-muted-foreground">
-            곡 선택
+          <div className="flex min-w-40 flex-col gap-1 text-sm text-muted-foreground">
+            <label htmlFor={songSelectId}>곡 선택</label>
             <span className="relative">
               <select
+                id={songSelectId}
                 value={song.id}
                 onChange={(event) => onSongChange(event.target.value)}
                 className="h-10 w-full appearance-none rounded-lg border border-border bg-card pr-9 pl-3.5 text-base font-medium text-foreground hover:border-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -75,7 +78,7 @@ export function ArtistProfile({ artist, songs, song, onSongChange, period, perio
               </select>
               <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
             </span>
-          </label>
+          </div>
         ) : (
           <dl className="flex min-w-40 flex-col gap-1">
             <dt className="text-sm text-muted-foreground">곡</dt>

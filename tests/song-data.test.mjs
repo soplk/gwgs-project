@@ -32,6 +32,210 @@ const {
   getSongs,
   groupActivitiesByContext,
 } = await import('../lib/diary.ts')
+const { filterReactionContext, getReactionContext, summarizeReactions } = await import('../lib/reactions.ts')
+const { getPerspectiveEvidence } = await import('../lib/perspectives.ts')
+const { getManualReview } = await import('../lib/reviews.ts')
+const { aprilAnalysisRange, aprilPeriod, aprilScope, aprilStageVideo, aprilOriginals, aprilRepost, aprilSurveys } =
+  await import('./fixtures/april-reactions.ts')
+const { aprilListeningReview, aprilUnavailableReview } = await import('./fixtures/april-reviews.ts')
+
+const aprilReactionQuery = {
+  ...aprilScope,
+  windows: getContextWindows(aprilPeriod, aprilAnalysisRange),
+  observedRiseDate: aprilAnalysisRange.end,
+}
+
+test('April reactions group around the rise and count original posts and platforms once', () => {
+  const withoutRepost = getReactionContext(aprilReactionQuery, { posts: aprilOriginals, surveys: aprilSurveys })
+  const result = getReactionContext(aprilReactionQuery, {
+    posts: [aprilRepost, ...aprilOriginals, aprilOriginals[0]],
+    surveys: aprilSurveys,
+  })
+
+  assert.deepEqual(result, withoutRepost)
+  assert.deepEqual(result.groups.map(({ key, items }) => [key, items.length]), [
+    ['before', 1], ['during', 0], ['after', 1],
+  ])
+  const [communityPost] = result.groups[0].items
+  assert.deepEqual(communityPost.relatedActivityIds, [aprilStageVideo.id])
+  assert.equal(aprilStageVideo.articles.length, 2)
+  assert.equal(communityPost.perspectives.length, 3)
+  assert.equal(communityPost.timing, 'before-rise')
+  assert.equal(result.groups[2].items[0].timing, 'after-rise')
+  assert.deepEqual(result.totals, {
+    originalCount: 2,
+    platformCount: 2,
+    topics: [
+      { topic: '후렴', originalCount: 2, platformCount: 2 },
+      { topic: '무대 영상', originalCount: 1, platformCount: 1 },
+    ],
+  })
+})
+
+test('independent originals on one platform still count separately under the same topic', () => {
+  const [post] = aprilOriginals
+  const independent = { ...post, id: 'independent', topics: ['후렴', '후렴'] }
+  const totals = summarizeReactions([post, independent])
+  assert.equal(totals.originalCount, 2)
+  assert.equal(totals.platformCount, 1)
+  assert.deepEqual(totals.topics[0], { topic: '후렴', originalCount: 2, platformCount: 1 })
+})
+
+test('undated originals, other teams and other songs stay out of date groups', () => {
+  const [post] = aprilOriginals
+  const result = getReactionContext(aprilReactionQuery, {
+    posts: [
+      { ...post, id: 'undated', publishedAt: null },
+      { ...post, id: 'other-team', artistId: 'another-team' },
+      { ...post, id: 'other-song', songId: 'another-song' },
+      { ...post, publishedAt: aprilAnalysisRange.end },
+    ],
+    surveys: [],
+  })
+
+  assert.equal(result.totals.originalCount, 1)
+  assert.equal(result.groups[1].items[0].timing, 'same-day-unconfirmed')
+  const withoutRiseDate = getReactionContext({ ...aprilReactionQuery, observedRiseDate: null }, {
+    posts: [post], surveys: [],
+  })
+  assert.equal(withoutRiseDate.groups[0].items[0].timing, 'unknown')
+})
+
+test('survey coverage distinguishes unreviewed dates, partially reviewed dates and reviewed zero posts', () => {
+  const result = getReactionContext(aprilReactionQuery, { posts: aprilOriginals, surveys: aprilSurveys })
+  assert.equal(result.groups[1].survey.status, 'surveyed')
+  assert.equal(result.groups[1].items.length, 0)
+  assert.equal(result.groups[1].survey.records[0].checkedAt, '2025-04-17')
+
+  const fullMonth = getContextWindows(aprilPeriod, null)
+  const partial = getReactionContext({ ...aprilReactionQuery, windows: fullMonth }, { posts: [], surveys: aprilSurveys })
+  assert.equal(partial.groups[0].survey.status, 'partially-surveyed')
+
+  const unreviewed = getReactionContext({ artistId: 'hearts2hearts', songId: 'hearts2hearts-the-chase', windows: fullMonth })
+  assert.equal(unreviewed.groups[0].survey.status, 'not-surveyed')
+  assert.equal(unreviewed.totals.originalCount, 0)
+
+  const wrongSong = getReactionContext({ ...aprilReactionQuery, songId: 'other-song' }, { posts: [], surveys: aprilSurveys })
+  assert.equal(wrongSong.groups[1].survey.status, 'not-surveyed')
+})
+
+test('adjacent surveys cover a range only when the same platform has no gap', () => {
+  const [survey] = aprilSurveys
+  const first = { ...survey, range: { start: '2025-04-12', end: '2025-04-12' } }
+  const second = { ...survey, range: { start: '2025-04-13', end: '2025-04-13' } }
+  const coversBoth = getReactionContext(aprilReactionQuery, { posts: [], surveys: [second, first] })
+  const separatePlatforms = getReactionContext(aprilReactionQuery, {
+    posts: [], surveys: [first, { ...second, platform: '다른 플랫폼' }],
+  })
+
+  assert.equal(coversBoth.groups[1].survey.status, 'surveyed')
+  assert.equal(separatePlatforms.groups[1].survey.status, 'partially-surveyed')
+})
+
+test('a source filter uses only its survey records and recomputes the visible topic counts', () => {
+  const [communitySurvey] = aprilSurveys
+  const context = getReactionContext(aprilReactionQuery, { posts: aprilOriginals, surveys: [communitySurvey] })
+  const sns = filterReactionContext(context, { source: 'sns', topic: '후렴' })
+  const community = filterReactionContext(context, { source: 'community', topic: '후렴' })
+
+  assert.deepEqual(sns.items.map(({ id }) => id), [aprilOriginals[1].id])
+  assert.deepEqual(sns.totals.topics, [{ topic: '후렴', originalCount: 1, platformCount: 1 }])
+  assert.equal(sns.groups[1].survey.status, 'not-surveyed')
+  assert.equal(community.groups[1].survey.status, 'surveyed')
+  assert.equal(community.groups[1].items.length, 0)
+  assert.equal(context.totals.originalCount, 2)
+})
+
+test('perspectives use curated activity and original evidence without changing the original sample', () => {
+  const likeOnly = { ...aprilOriginals[0], id: 'liked-the-chorus', summary: '후렴이 좋았다고 말했다.', listeningEvidence: undefined }
+  const context = getReactionContext(aprilReactionQuery, { posts: [...aprilOriginals, aprilRepost, likeOnly], surveys: aprilSurveys })
+  const groups = groupActivitiesByContext([aprilStageVideo], aprilReactionQuery.windows)
+  const strategy = getPerspectiveEvidence('activity-strategy', groups, context)
+  assert.deepEqual(strategy[0].activities.map(({ id }) => id), [aprilStageVideo.id])
+  assert.equal(strategy[0].activities[0].articles.length, 2)
+
+  const motivation = getPerspectiveEvidence('listening-motivation', groups, context)
+  assert.deepEqual(motivation.map(({ key }) => key), ['before', 'after'])
+  assert.deepEqual(motivation[0].originals.map(({ id }) => id), [aprilOriginals[0].id])
+  assert.equal(motivation[0].originals[0].listeningEvidence.kind, 'stated-motive')
+  assert.equal(motivation[1].originals[0].listeningEvidence.kind, 'prior-listening')
+  assert.equal(motivation[1].originals[0].timing, 'after-rise')
+  assert.equal(motivation.flatMap(({ activities }) => activities).length, 0)
+
+  const competitiveness = getPerspectiveEvidence('artist-competitiveness', groups, context)
+  assert.deepEqual(new Set(competitiveness.flatMap(({ originals }) => originals.map(({ id }) => id))),
+    new Set([...aprilOriginals.map(({ id }) => id), likeOnly.id]))
+  assert.equal(context.totals.originalCount, 3)
+  assert.equal(context.totals.platformCount, 2)
+})
+
+test('the selected date and surrounding windows determine perspective evidence', () => {
+  const windows = getContextWindows(aprilPeriod, { start: '2025-04-12', end: '2025-04-12' }, 1)
+  const context = getReactionContext({ ...aprilReactionQuery, windows }, { posts: aprilOriginals, surveys: aprilSurveys })
+  const groups = groupActivitiesByContext([aprilStageVideo], windows)
+  const evidence = getPerspectiveEvidence('listening-motivation', groups, context)
+  assert.deepEqual(evidence.flatMap(({ originals }) => originals.map(({ id }) => id)), [aprilOriginals[0].id])
+})
+
+const reviewScope = { ...aprilScope, range: aprilAnalysisRange, contextDays: 3, perspective: 'listening-motivation' }
+const reviewObservations = calculateMelonMetrics([
+  { date: '2025-04-12', rank: 52, dailyUsers: 50000 },
+  { date: '2025-04-13', rank: 35, dailyUsers: 57000 },
+].map((item) => ({ ...item, status: 'charted', sourceId: 'sample-melon-daily', source: '샘플 데이터', sourceUrl: null, checkedAt: null })))
+
+function aprilReviewSources(posts = aprilOriginals) {
+  return {
+    activityGroups: groupActivitiesByContext([aprilStageVideo], aprilReactionQuery.windows),
+    reactions: getReactionContext(aprilReactionQuery, { posts, surveys: aprilSurveys }),
+    observations: reviewObservations,
+  }
+}
+
+test('manual reviews require an exact song, date range, context width and perspective', () => {
+  const sources = aprilReviewSources()
+  const reviews = [aprilListeningReview]
+  const result = getManualReview(reviewScope, sources, reviews)
+  assert.equal(result.needsReview, false)
+  const [observations, explanations, alternatives, followUp] = result.sections
+  assert.equal(observations.sentences[0].evidence[0].item.id, aprilStageVideo.id)
+  assert.deepEqual(observations.sentences[1].evidence.map(({ item }) => item.dailyUsers), [50000, 57000])
+  assert.equal(explanations.sentences[0].evidence[0].item.id, aprilOriginals[0].id)
+  assert.equal(alternatives.sentences[0].evidence[0].item.timing, 'after-rise')
+  assert.equal(followUp.sentences[0].needsReview, false)
+  assert.equal(getManualReview(null, sources, reviews), null)
+  assert.equal(getManualReview({ ...reviewScope, songId: 'other-song' }, sources, reviews), null)
+  assert.equal(getManualReview({ ...reviewScope, range: { ...aprilAnalysisRange, start: '2025-04-11' } }, sources, reviews), null)
+  assert.equal(getManualReview({ ...reviewScope, contextDays: 1 }, sources, reviews), null)
+  assert.equal(getManualReview({ ...reviewScope, perspective: 'activity-strategy' }, sources, reviews), null)
+})
+
+test('removing an original withholds the dependent sentence and keeps the other evidence', () => {
+  const oldOriginal = { ...aprilOriginals[0], id: 'fixture-removed-original' }
+  const reviews = [aprilUnavailableReview]
+  const scope = { ...reviewScope, perspective: 'artist-competitiveness' }
+
+  const beforeRemoval = getManualReview(scope, aprilReviewSources([...aprilOriginals, oldOriginal]), reviews)
+  assert.equal(beforeRemoval.needsReview, false)
+  assert.equal(beforeRemoval.sections[1].sentences[0].evidence[0].item.sourceUrl, oldOriginal.sourceUrl)
+
+  const afterRemoval = getManualReview(scope, aprilReviewSources(), reviews)
+  assert.equal(afterRemoval.needsReview, true)
+  assert.deepEqual(afterRemoval.sections[1].sentences[0], { evidence: [], needsReview: true, hasUnclearTiming: false, text: null })
+  assert.equal(afterRemoval.sections[3].sentences[0].text, aprilUnavailableReview.sections.followUp[0].text)
+})
+
+test('possible explanations withhold posts from inside or after the observed rise window', () => {
+  const insideWindow = { ...aprilOriginals[0], publishedAt: aprilAnalysisRange.start }
+  const sameDay = { ...aprilOriginals[0], publishedAt: aprilAnalysisRange.end }
+  const afterWindow = { ...aprilOriginals[0], publishedAt: '2025-04-14' }
+  for (const post of [insideWindow, sameDay, afterWindow]) {
+    const result = getManualReview(reviewScope, aprilReviewSources([post, aprilOriginals[1]]), [aprilListeningReview])
+    assert.equal(result.needsReview, true)
+    assert.equal(result.sections[1].sentences[0].hasUnclearTiming, true)
+    assert.equal(result.sections[1].sentences[0].text, null)
+    assert.equal(result.sections[2].sentences[0].text, aprilListeningReview.sections.alternatives[0].text)
+  }
+})
 
 test('The Chase is the default song and keeps its existing records', () => {
   const artistId = 'hearts2hearts'

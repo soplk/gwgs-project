@@ -1,13 +1,11 @@
 import {
   type CategoryFilter,
   type ContextActivityGroup,
-  type ContextDays,
-  contextDayOptions,
-  formatDate,
+  contextLabels,
+  formatDateRange,
   groupByMonth,
 } from '@/lib/diary'
 import type { Activity, MelonObservation } from '@/lib/types'
-import { cn } from '@/lib/utils'
 import { ActivityFilter } from '@/components/activity-filter'
 import { ActivityItem } from '@/components/activity-item'
 import { EmptyState } from '@/components/empty-state'
@@ -15,8 +13,6 @@ import { EmptyState } from '@/components/empty-state'
 interface ActivityTimelineProps {
   groups: (ContextActivityGroup & { total: number })[]
   contextActivities: Activity[]
-  contextDays: ContextDays
-  onContextChange: (days: ContextDays) => void
   category: CategoryFilter
   onCategoryChange: (category: CategoryFilter) => void
   expandedId: string | null
@@ -24,13 +20,9 @@ interface ActivityTimelineProps {
   melonObservations: MelonObservation[] | null
 }
 
-const contextLabels = { all: '조회 기간 전체', before: '구간 전', during: '구간 중', after: '구간 후' }
-
 export function ActivityTimeline({
   groups,
   contextActivities,
-  contextDays,
-  onContextChange,
   category,
   onCategoryChange,
   expandedId,
@@ -43,7 +35,7 @@ export function ActivityTimeline({
     ? groups.map(({ key, range, total, items }) => ({
         key,
         label: contextLabels[key],
-        dateLabel: range.start === range.end ? formatDate(range.start) : `${formatDate(range.start)} – ${formatDate(range.end)}`,
+        dateLabel: formatDateRange(range),
         total,
         items,
       }))
@@ -59,29 +51,6 @@ export function ActivityTimeline({
           활동 연혁
           <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">{activities.length}건</span>
         </h2>
-        {hasAnalysis && (
-          <fieldset className="flex flex-wrap items-center gap-1.5">
-            <legend className="sr-only">전후 범위</legend>
-            <span aria-hidden="true" className="mr-1.5 text-sm text-muted-foreground">전후 범위</span>
-            {contextDayOptions.map((days) => (
-              <label key={days} className="cursor-pointer">
-                <input
-                  type="radio"
-                  name="activity-context-days"
-                  checked={contextDays === days}
-                  onChange={() => onContextChange(days)}
-                  className="peer sr-only"
-                />
-                <span className={cn(
-                  'flex h-9 min-w-11 items-center justify-center rounded-md border px-2.5 text-sm tabular-nums peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring',
-                  contextDays === days ? 'border-primary bg-accent font-semibold text-primary' : 'border-border text-muted-foreground hover:bg-muted',
-                )}>
-                  {days}일
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        )}
       </div>
 
       <ActivityFilter value={category} onChange={onCategoryChange} activities={contextActivities} />

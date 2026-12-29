@@ -18,7 +18,9 @@ export function ArtistSearch({ currentArtistId, onSelect }: ArtistSearchProps) {
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
 
-  const results = searchArtists(query)
+  const matches = searchArtists(query)
+  const showRegisteredTeams = matches.length === 0
+  const results = showRegisteredTeams ? searchArtists('') : matches
 
   function select(artistId: string) {
     onSelect(artistId)
@@ -69,8 +71,9 @@ export function ArtistSearch({ currentArtistId, onSelect }: ArtistSearchProps) {
         placeholder="아티스트를 검색하세요"
         value={query}
         onChange={(e) => {
-          setQuery(e.target.value)
-          setActiveIndex(0)
+          const nextQuery = e.target.value
+          setQuery(nextQuery)
+          setActiveIndex(searchArtists(nextQuery).length > 0 ? 0 : -1)
           setOpen(true)
         }}
         onFocus={() => setOpen(true)}
@@ -96,54 +99,48 @@ export function ArtistSearch({ currentArtistId, onSelect }: ArtistSearchProps) {
 
       {open && (
         <div className="absolute top-full right-0 left-0 z-50 mt-1.5 overflow-hidden rounded-lg border border-border bg-popover shadow-[0_8px_24px_-12px_rgba(25,35,59,0.18)]">
-          {results.length > 0 ? (
-            <>
-              <p className="px-3 pt-2.5 pb-1 text-xs text-subtle">
-                {query ? `검색 결과 ${results.length}건` : '등록된 아티스트'}
-              </p>
-              <ul id={listId} role="listbox" aria-label="아티스트 검색 결과" className="pb-1.5">
-                {results.map((artist, index) => {
-                  const isCurrent = artist.id === currentArtistId
-                  return (
-                    <li
-                      key={artist.id}
-                      id={`${id}-opt-${artist.id}`}
-                      role="option"
-                      aria-selected={index === activeIndex}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onMouseEnter={() => setActiveIndex(index)}
-                      onClick={() => select(artist.id)}
-                      className={cn(
-                        'mx-1.5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors duration-150',
-                        index === activeIndex && 'bg-muted',
-                      )}
-                    >
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-accent-foreground">
-                        {artist.nameKo.slice(0, 1)}
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="flex items-center gap-1.5 text-[15px] font-medium text-foreground">
-                          {artist.nameKo}
-                          {artist.isFictional && (
-                            <span className="rounded border border-border px-1 text-[11px] font-normal text-subtle">
-                              개발용
-                            </span>
-                          )}
-                        </span>
-                        <span className="text-[13px] text-muted-foreground">{artist.nameEn}</span>
-                      </span>
-                      {isCurrent && <Check className="size-4 text-primary" aria-label="현재 보고 있는 아티스트" />}
-                    </li>
-                  )
-                })}
-              </ul>
-            </>
-          ) : (
-            <div id={listId} role="listbox" aria-label="아티스트 검색 결과" className="px-4 py-6 text-center">
-              <p className="text-sm text-muted-foreground">등록된 아티스트가 없어요.</p>
-              <p className="mt-1 text-xs text-subtle">한글 또는 영문 이름으로 검색해보세요.</p>
-            </div>
+          {showRegisteredTeams && (
+            <p className="px-3 pt-2.5 text-sm text-muted-foreground">일치하는 팀이 없어요.</p>
           )}
+          <p className="px-3 pt-2.5 pb-1 text-xs text-subtle">
+            {query && !showRegisteredTeams ? `검색 결과 ${results.length}건` : '등록된 아티스트'}
+          </p>
+          <ul id={listId} role="listbox" aria-label="아티스트 검색 결과" className="pb-1.5">
+            {results.map((artist, index) => {
+              const isCurrent = artist.id === currentArtistId
+              return (
+                <li
+                  key={artist.id}
+                  id={`${id}-opt-${artist.id}`}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => select(artist.id)}
+                  className={cn(
+                    'mx-1.5 flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 transition-colors duration-150',
+                    index === activeIndex && 'bg-muted',
+                  )}
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-accent-foreground">
+                    {artist.nameKo.slice(0, 1)}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex items-center gap-1.5 text-[15px] font-medium text-foreground">
+                      {artist.nameKo}
+                      {artist.isFictional && (
+                        <span className="rounded border border-border px-1 text-[11px] font-normal text-subtle">
+                          개발용
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[13px] text-muted-foreground">{artist.nameEn}</span>
+                  </span>
+                  {isCurrent && <Check className="size-4 text-primary" aria-label="현재 보고 있는 아티스트" />}
+                </li>
+              )
+            })}
+          </ul>
         </div>
       )}
     </div>

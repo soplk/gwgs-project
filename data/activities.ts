@@ -46,6 +46,7 @@ export const activities: Activity[] = [
     summary: '타이틀곡 <The Chase>를 담은 데뷔 싱글을 발매했습니다.',
     detail: '하츠투하츠가 데뷔 싱글 <The Chase>를 발매하며 공식 활동을 시작했습니다.',
     officialSources: [melonDebutSource],
+    perspectives: ['activity-strategy'],
     articles: [],
   },
   {
@@ -60,6 +61,7 @@ export const activities: Activity[] = [
     detail: '하츠투하츠의 멜론 뮤직웨이브 실시간 채팅이 3월 6일 오후 8시로 예고됐습니다.',
     caveat: '실제 출연 완료 여부는 미확인입니다.',
     officialSources: [melonDebutSource],
+    perspectives: ['activity-strategy'],
     articles: [],
   },
 
