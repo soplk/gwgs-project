@@ -15,5 +15,4 @@ export interface GuestbookSubmission {
   id: string
   nickname: string
   body: string
-  deleteToken: string
 }
