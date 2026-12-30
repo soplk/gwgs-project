@@ -28,21 +28,17 @@ interface MelonChartProps {
   onMarkerSelect: (id: string) => void
 }
 
-const M = { top: 28, right: 24, left: 74 }
-const USERS_H = 164
-const RANK_TOP = M.top + USERS_H + 44
-const RANK_H = 112
+const M = { top: 30, right: 24, left: 64 }
 const LANE_GAP = 14
 const LANE_H = 34
 const AXIS_H = 26
-const HEIGHT = RANK_TOP + RANK_H + LANE_GAP + LANE_H + AXIS_H
 const RANK_TICKS = [1, 25, 50, 75, 100]
 const MIN_TICK_GAP = 40
 const DRAG_THRESHOLD = 5
 const SERIES = [
-  { metric: 'sevenDayAverage', label: '7일 이동평균', style: 'stroke-teal-700', dash: '5 4' },
-  { metric: 'dailyUsers', label: '일간 이용자 수', style: 'stroke-primary', dash: undefined },
-  { metric: 'rank', label: '일간 순위', style: 'stroke-slate-600', dash: undefined },
+  { metric: 'sevenDayAverage', label: '7일 이동평균', style: 'stroke-chart-average', dash: '5 4' },
+  { metric: 'dailyUsers', label: '일간 이용자 수', style: 'stroke-chart-users', dash: undefined },
+  { metric: 'rank', label: '일간 순위', style: 'stroke-chart-rank', dash: undefined },
 ] as const
 
 function userTickStep(max: number) {
@@ -84,9 +80,6 @@ export function MelonChart({
   const innerW = Math.max(width - M.left - M.right, 1)
   const x = (date: ISODate) =>
     M.left + (endT === startT ? 0.5 : (toTime(date) - startT) / (endT - startT)) * innerW
-  const rankY = (rank: number) => RANK_TOP + ((rank - 1) / 99) * RANK_H
-  const laneY = RANK_TOP + RANK_H + LANE_GAP
-  const laneMid = laneY + LANE_H / 2
   const highlight = dragPreview ?? analysisRange
   const halfDay = innerW / Math.max(getInclusiveDayCount(range) - 1, 1) / 2
   const bandStart = highlight ? Math.max(M.left, x(highlight.start) - halfDay) : M.left
@@ -97,11 +90,20 @@ export function MelonChart({
   const observation = observations.find(({ date }) => date === observationDate)
   const observationsByDate = new Map(observations.map((entry) => [entry.date, entry]))
   const hasUsers = observations.some(({ dailyUsers }) => dailyUsers !== null)
+  const hasAverage = observations.some(({ sevenDayAverage }) => sevenDayAverage !== null)
   const rankedCount = observations.filter(({ rank }) => rank !== null).length
+  const usersHeight = hasUsers || hasAverage ? 164 : 52
+  const rankHeight = rankedCount ? 112 : 52
+  const rankTop = M.top + usersHeight + 38
+  const rankBottom = rankTop + rankHeight
+  const rankY = (rank: number) => rankTop + ((rank - 1) / 99) * rankHeight
+  const laneY = rankBottom + LANE_GAP
+  const laneMid = laneY + LANE_H / 2
+  const chartHeight = laneY + LANE_H + AXIS_H
   const mostUsers = observations.reduce((max, entry) => Math.max(max, entry.dailyUsers ?? 0, entry.sevenDayAverage ?? 0), 0)
   const step = userTickStep(mostUsers)
   const userTicks = [0, step, step * 2, step * 3, step * 4]
-  const usersY = (users: number) => M.top + USERS_H - (users / (step * 4)) * USERS_H
+  const usersY = (users: number) => M.top + usersHeight - (users / (step * 4)) * usersHeight
 
   const periodMarkers = markers.filter(({ date }) => date >= range.start && date <= range.end)
   const groups = Object.entries(
@@ -171,7 +173,7 @@ export function MelonChart({
     const { left, top } = event.currentTarget.getBoundingClientRect()
     const localX = event.clientX - left
     const localY = event.clientY - top
-    if (localX < M.left - 8 || localX > M.left + innerW + 8 || localY < M.top - 8 || localY > RANK_TOP + RANK_H + 8) return
+    if (localX < M.left - 8 || localX > M.left + innerW + 8 || localY < M.top - 8 || localY > rankBottom + 8) return
     drag.current = { pointerId: event.pointerId, clientX: event.clientX, date: dateAtPointer(event), moved: false }
     // Capture on the hit element so a normal point click still reaches its button.
     if (event.target instanceof SVGElement) event.target.setPointerCapture(event.pointerId)
@@ -240,13 +242,43 @@ export function MelonChart({
       title="멜론 일간 이용자 수와 순위"
       description={
         <>
-          대상 곡 <span className="font-medium text-foreground">{songTitle}</span>
-          <span className="mx-1.5 text-border" aria-hidden="true">
-            |
-          </span>
-          {periodLabel}
+          <span className="font-semibold text-foreground">{songTitle}</span> · {periodLabel}
         </>
       }
+      aside={(hasUsers || hasAverage || rankedCount > 0 || groups.length > 0) && (
+        <div role="group" aria-label="차트 범례" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground sm:pt-1.5">
+          {hasUsers && (
+            <span className="flex items-center gap-1.5">
+              <span className="w-4 border-t-[3px] border-chart-users" aria-hidden="true" />
+              일간 이용자 수
+            </span>
+          )}
+          {hasAverage && (
+            <span className="flex items-center gap-1.5">
+              <span className="w-4 border-t-2 border-dashed border-chart-average" aria-hidden="true" />
+              7일 이동평균
+            </span>
+          )}
+          {rankedCount > 0 && (
+            <span className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full border-2 border-chart-rank bg-card" aria-hidden="true" />
+              일간 순위
+            </span>
+          )}
+          {groups.length > 0 && (
+            <span className="flex items-center gap-1.5">
+              <span className="size-2 rotate-45 border-[1.5px] border-subtle bg-card" aria-hidden="true" />
+              활동 기록
+            </span>
+          )}
+          {hasMutedMarkers && (
+            <span className="flex items-center gap-1.5">
+              <span className="size-2 rotate-45 border border-dashed border-subtle bg-card" aria-hidden="true" />
+              목록 범위 밖
+            </span>
+          )}
+        </div>
+      )}
     >
       <MelonAnalysisControls
         key={periodLabel}
@@ -255,11 +287,11 @@ export function MelonChart({
         onChange={onAnalysisRangeChange}
       />
 
-      <div ref={ref} className="relative" style={{ height: HEIGHT }}>
+      <div ref={ref} className="relative rounded-xl bg-background" style={{ height: chartHeight }}>
         {width > 0 && (
           <svg
             width={width}
-            height={HEIGHT}
+            height={chartHeight}
             role="group"
             aria-label={`멜론 일간 차트, 순위 관측 ${rankedCount}건, 활동 기록 ${groups.length}개 날짜`}
             onPointerDown={startDrag}
@@ -275,7 +307,7 @@ export function MelonChart({
             }}
             className="block touch-pan-y overflow-visible select-none"
           >
-            <rect x={M.left} y={M.top} width={innerW} height={RANK_TOP + RANK_H - M.top} fill="transparent" className="cursor-crosshair" />
+            <rect x={M.left} y={M.top} width={innerW} height={rankBottom - M.top} fill="transparent" className="cursor-crosshair" />
             {highlight && (
               <rect
                 data-analysis-band
@@ -290,7 +322,7 @@ export function MelonChart({
             <text x={M.left} y={M.top - 12} className="fill-muted-foreground text-xs font-semibold">
               이용자 수 (명)
             </text>
-            {userTicks.map((tick) => (
+            {(hasUsers || hasAverage) && userTicks.map((tick) => (
               <g key={tick}>
                 <line
                   x1={M.left}
@@ -300,18 +332,16 @@ export function MelonChart({
                   className="stroke-border"
                   strokeDasharray={tick === 0 ? undefined : '2 4'}
                 />
-                {hasUsers && (
-                  <text x={M.left - 10} y={usersY(tick)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-xs tabular-nums">
-                    {formatNumber(tick)}
-                  </text>
-                )}
+                <text x={M.left - 10} y={usersY(tick)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-xs tabular-nums">
+                  {formatNumber(tick)}
+                </text>
               </g>
             ))}
 
-            <text x={M.left} y={RANK_TOP - 12} className="fill-muted-foreground text-xs font-semibold">
+            <text x={M.left} y={rankTop - 12} className="fill-muted-foreground text-xs font-semibold">
               일간 순위
             </text>
-            {RANK_TICKS.map((tick) => (
+            {rankedCount > 0 && RANK_TICKS.map((tick) => (
               <g key={tick}>
                 <line
                   x1={M.left}
@@ -338,7 +368,7 @@ export function MelonChart({
                 x1={x(observationDate)}
                 x2={x(observationDate)}
                 y1={M.top}
-                y2={RANK_TOP + RANK_H}
+                y2={rankBottom}
                 className="pointer-events-none stroke-primary/50"
               />
             )}
@@ -353,7 +383,7 @@ export function MelonChart({
               />
             )}
 
-            <rect x={M.left - 6} y={laneY} width={innerW + 12} height={LANE_H} rx={8} className="fill-muted/70" />
+            <rect x={M.left - 6} y={laneY} width={innerW + 12} height={LANE_H} rx={8} className="fill-secondary" />
             <text x={M.left - 10} y={laneMid} dy="0.32em" textAnchor="end" className="fill-subtle text-[11px]">
               활동
             </text>
@@ -433,7 +463,9 @@ export function MelonChart({
                       key={segment[0].date}
                       points={segment.map(({ date, value }) => `${x(date)},${y(value)}`).join(' ')}
                       fill="none"
-                      strokeWidth={2}
+                      strokeWidth={metric === 'dailyUsers' ? 3 : 2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                       strokeDasharray={dash}
                       className={cn('pointer-events-none', style)}
                     />
@@ -483,7 +515,7 @@ export function MelonChart({
               <text
                 key={date}
                 x={x(date)}
-                y={HEIGHT - 6}
+                y={chartHeight - 6}
                 textAnchor="middle"
                 className={cn(
                   'text-[11px] tabular-nums',
@@ -499,9 +531,9 @@ export function MelonChart({
         {width > 0 && !hasUsers && (
           <div
             className="pointer-events-none absolute flex items-center justify-center"
-            style={{ left: M.left, right: M.right, top: M.top, height: USERS_H }}
+            style={{ left: M.left, right: M.right, top: M.top, height: usersHeight }}
           >
-            <p className="rounded-md bg-card px-3 py-1.5 text-sm text-muted-foreground">
+            <p className="rounded-lg bg-card px-3 py-1.5 text-center text-sm text-muted-foreground">
               이 기간에 확인한 이용자 수가 없어요.
             </p>
           </div>
@@ -510,9 +542,9 @@ export function MelonChart({
         {width > 0 && rankedCount === 0 && (
           <div
             className="pointer-events-none absolute flex items-center justify-center"
-            style={{ left: M.left, right: M.right, top: RANK_TOP, height: RANK_H }}
+            style={{ left: M.left, right: M.right, top: rankTop, height: rankHeight }}
           >
-            <p className="rounded-md bg-card px-3 py-1.5 text-sm text-muted-foreground">
+            <p className="rounded-lg bg-card px-3 py-1.5 text-center text-sm text-muted-foreground">
               이 기간에 확인한 순위가 없어요.
             </p>
           </div>
@@ -530,10 +562,10 @@ export function MelonChart({
                 setOpenGroup(null)
               }
             }}
-            className="absolute z-20 w-60 rounded-lg border border-border bg-popover p-1.5 shadow-[0_8px_24px_-12px_rgba(25,35,59,0.22)] animate-in fade-in-0 zoom-in-95 duration-150"
+            className="absolute z-20 w-60 rounded-xl border border-input bg-popover p-1.5 shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
             style={{
               left: Math.max(0, Math.min(x(openGroup) - 120, width - 240)),
-              bottom: HEIGHT - laneY + 6,
+              bottom: chartHeight - laneY + 6,
             }}
           >
             <p className="px-2 pt-1 pb-1.5 text-xs text-subtle tabular-nums">
@@ -562,31 +594,6 @@ export function MelonChart({
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="w-4 border-t-2 border-primary" aria-hidden="true" />
-          일간 이용자 수
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-4 border-t-2 border-dashed border-teal-700" aria-hidden="true" />
-          7일 이동평균
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full border-2 border-slate-600 bg-card" aria-hidden="true" />
-          일간 순위
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2 rotate-45 border-[1.5px] border-subtle bg-card" aria-hidden="true" />
-          활동 기록
-        </span>
-        {hasMutedMarkers && (
-          <span className="flex items-center gap-1.5">
-            <span className="size-2 rotate-45 border border-dashed border-subtle/70 bg-card" aria-hidden="true" />
-            목록 범위 밖
-          </span>
-        )}
-      </div>
-
       <MelonAnalysisSummary
         range={analysisRange ?? range}
         selected={analysisRange !== null}
@@ -598,17 +605,17 @@ export function MelonChart({
       )}
 
       {observations.length > 0 && (
-        <table className="mt-4 w-full text-sm">
+        <table className="mt-5 w-full overflow-hidden rounded-xl text-sm ring-1 ring-inset ring-border">
           <caption className="sr-only">멜론 일간 관측값</caption>
           <thead>
-            <tr className="border-b border-border text-left text-xs text-subtle">
-              <th scope="col" className="py-2 font-medium">
+            <tr className="border-b border-border bg-muted text-left text-xs text-muted-foreground">
+              <th scope="col" className="py-3 pl-3.5 font-semibold">
                 관측일
               </th>
-              <th scope="col" className="py-2 text-right font-medium">
+              <th scope="col" className="py-3 text-right font-semibold">
                 일간 순위
               </th>
-              <th scope="col" className="py-2 text-right font-medium">
+              <th scope="col" className="py-3 pr-3.5 text-right font-semibold">
                 일간 이용자 수
               </th>
             </tr>
@@ -622,7 +629,7 @@ export function MelonChart({
                   observationDate === o.date && 'bg-accent',
                 )}
               >
-                <th scope="row" className="py-1 text-left font-medium tabular-nums">
+                <th scope="row" className="py-1 pl-2 text-left font-medium tabular-nums">
                   <button
                     type="button"
                     aria-label={`${formatDate(o.date)} 관측 상세 열기`}
@@ -635,7 +642,7 @@ export function MelonChart({
                   </button>
                 </th>
                 <td className="py-2.5 text-right font-semibold text-foreground tabular-nums">{melonRankLabel(o)}</td>
-                <td className="py-2.5 text-right text-foreground tabular-nums">{formatNumber(o.dailyUsers, '명')}</td>
+                <td className="py-2.5 pr-3.5 text-right text-foreground tabular-nums">{formatNumber(o.dailyUsers, '명')}</td>
               </tr>
             ))}
           </tbody>

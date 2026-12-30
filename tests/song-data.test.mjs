@@ -24,6 +24,7 @@ const {
 const { songs } = await import('../data/songs.ts')
 const {
   getActivities,
+  getArtist,
   getContextWindows,
   getPerformance,
   getPeriodOptions,
@@ -240,7 +241,7 @@ test('possible explanations withhold posts from inside or after the observed ris
 test('The Chase is the default song and keeps its existing records', () => {
   const artistId = 'hearts2hearts'
   const [song] = getSongs(artistId)
-  assert.equal(getSongs(artistId).length, 1)
+  assert.deepEqual(getSongs(artistId).map(({ title }) => title), ['The Chase', 'STYLE'])
   assert.equal(song.title, 'The Chase')
   assert.equal(song.releaseDate, '2025-02-24')
   assert.match(getPeriodSummary(artistId, 'all'), /The Chase/)
@@ -258,11 +259,34 @@ test('The Chase is the default song and keeps its existing records', () => {
     ],
   )
 
-  assert.deepEqual(
-    getActivities(artistId, 'all', song.id).map(({ id, songId }) => [id, songId]),
-    [['h2h-2025-03-06-musicwave', null], ['h2h-2025-02-24-debut', song.id]],
-  )
-  assert.deepEqual(getActivities(artistId, '2025-02').map(({ id }) => id), ['h2h-2025-02-24-debut'])
+  const februaryIds = getActivities(artistId, '2025-02').map(({ id }) => id)
+  assert.ok(februaryIds.includes('h2h-2025-02-24-debut'))
+  assert.ok(februaryIds.includes('h2h-2025-02-24-showcase'))
+  assert.ok(februaryIds.includes('h2h-2025-02-27-mcountdown'))
+
+  const firstWin = getActivities(artistId, '2025-03').find(({ id }) => id === 'h2h-2025-03-11-first-win')
+  assert.equal(firstWin.status, 'done')
+  assert.equal(firstWin.date, '2025-03-11')
+  assert.equal(firstWin.articles[0].publishedAt, '2025-03-12')
+})
+
+test('switching to STYLE shows its verified June activities and no The Chase chart data', () => {
+  const artist = getArtist('hearts2hearts')
+  const [chase, style] = getSongs(artist.id)
+  const styleActivities = getActivities(artist.id, 'all', style.id)
+  assert.equal(style.releaseDate, '2025-06-18')
+  assert.equal(getPerformance(artist.id, style.id).melon, null)
+  assert.equal(getPerformance(artist.id, chase.id).melon.song, 'The Chase')
+  assert.deepEqual(getPeriodOptions(styleActivities, []).map(({ id }) => id), ['all', '2025-06'])
+  assert.deepEqual(getPeriodRange('all', artist, style.id), { start: '2025-06-18', end: '2025-06-29' })
+
+  assert.ok(styleActivities.some(({ category, date }) => category === 'release' && date === style.releaseDate))
+  assert.ok(styleActivities.some(({ category, date }) => category === 'broadcast' && date === '2025-06-29'))
+  assert.ok(styleActivities.every(({ songId, officialSources }) => songId === style.id && officialSources.some(({ url }) => url)))
+  assert.ok(getActivities(artist.id, 'all', chase.id).every(({ songId }) => songId === chase.id))
+
+  const [june] = groupActivitiesByContext(styleActivities, getContextWindows(style.coverage, null))
+  assert.deepEqual(june.items, styleActivities)
 })
 
 test('ENHYPEN has no registered song or data from another team', () => {
@@ -318,7 +342,9 @@ test('activity groups use event dates and keep same-day activities and multiple 
 })
 
 test('The Chase release and Music Wave announcement retain their dates and link to the official source', () => {
-  const [announcement, release] = getActivities('hearts2hearts', 'all')
+  const chaseActivities = getActivities('hearts2hearts', 'all')
+  const announcement = chaseActivities.find(({ id }) => id === 'h2h-2025-03-06-musicwave')
+  const release = chaseActivities.find(({ id }) => id === 'h2h-2025-02-24-debut')
   assert.equal(announcement.category, 'fan')
   assert.equal(announcement.status, 'announced')
   assert.equal(activityDateLabels[announcement.status], '예정일')

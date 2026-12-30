@@ -79,7 +79,7 @@ export function ArtistSearch({ currentArtistId, onSelect }: ArtistSearchProps) {
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={handleKeyDown}
-        className="h-11 w-full rounded-lg border border-border bg-muted pr-9 pl-9 text-[15px] text-foreground transition-colors duration-200 placeholder:text-subtle hover:border-subtle/40 focus:border-primary focus:bg-card focus:outline-none focus:ring-3 focus:ring-primary/15 md:h-10"
+        className="h-11 w-full rounded-full border border-transparent bg-secondary pr-9 pl-9 text-[15px] text-foreground transition-colors placeholder:text-subtle hover:border-border focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/15"
       />
       {query && (
         <button
@@ -98,7 +98,7 @@ export function ArtistSearch({ currentArtistId, onSelect }: ArtistSearchProps) {
       )}
 
       {open && (
-        <div className="absolute top-full right-0 left-0 z-50 mt-1.5 overflow-hidden rounded-lg border border-border bg-popover shadow-[0_8px_24px_-12px_rgba(25,35,59,0.18)]">
+        <div className="absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-xl border border-input bg-popover shadow-sm">
           {showRegisteredTeams && (
             <p className="px-3 pt-2.5 text-sm text-muted-foreground">일치하는 팀이 없어요.</p>
           )}

@@ -94,8 +94,8 @@ export function ReactionPanel({ reaction, topics, filter, onFilterChange, expand
   }
 
   return (
-    <section aria-labelledby="reaction-title" className="min-w-0 rounded-xl border border-border bg-card px-4 py-5 sm:px-6 sm:py-6">
-      <h2 id="reaction-title" className="text-lg font-semibold lg:text-xl">공개 반응</h2>
+    <section aria-labelledby="reaction-title" className="workspace-card">
+      <h2 id="reaction-title" className="workspace-heading">공개 반응</h2>
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <div role="group" aria-label="반응 출처 필터" className="flex flex-wrap gap-1.5">
           {sources.map((source) => (
@@ -104,9 +104,9 @@ export function ReactionPanel({ reaction, topics, filter, onFilterChange, expand
               type="button"
               aria-pressed={source === filter.source}
               onClick={() => onFilterChange({ ...filter, source })}
-              className={cn(controlClass, 'h-9 rounded-full border px-3 text-sm', source === filter.source
-                ? 'border-primary bg-primary font-semibold text-primary-foreground'
-                : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground')}
+              className={cn(controlClass, 'h-9 rounded-lg border px-3 text-sm max-[959px]:h-11', source === filter.source
+                ? 'border-primary/25 bg-accent font-bold text-accent-foreground'
+                : 'border-transparent bg-muted font-medium text-muted-foreground hover:border-input hover:text-foreground')}
             >
               {sourceLabels[source]}
             </button>
@@ -117,7 +117,7 @@ export function ReactionPanel({ reaction, topics, filter, onFilterChange, expand
           <select
             value={filter.topic ?? ''}
             onChange={(event) => onFilterChange({ ...filter, topic: event.target.value || null })}
-            className={cn(controlClass, 'h-9 border border-border bg-card px-2 text-foreground')}
+            className={cn(controlClass, 'h-9 border border-input bg-card px-2 text-foreground max-[959px]:h-11')}
           >
             <option value="">전체 주제</option>
             {topicOptions.map((topic) => <option key={topic} value={topic}>{topic}</option>)}
@@ -173,8 +173,8 @@ export function ReactionPanel({ reaction, topics, filter, onFilterChange, expand
       <div className="mt-6 space-y-6">
         {reaction.groups.map(({ key, range, items, survey }) => (
           <section key={key} aria-labelledby={`reaction-group-${key}`}>
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-border pb-2.5">
-              <h3 id={`reaction-group-${key}`} className="font-semibold">{contextLabels[key]}</h3>
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 rounded-lg bg-muted px-3.5 py-2.5">
+              <h3 id={`reaction-group-${key}`} className="font-bold">{contextLabels[key]}</h3>
               <span className="text-sm text-muted-foreground tabular-nums">{formatDateRange(range)}</span>
               {items.length > 0 && <span className="text-sm text-muted-foreground tabular-nums">{items.length}건</span>}
             </div>
@@ -185,7 +185,7 @@ export function ReactionPanel({ reaction, topics, filter, onFilterChange, expand
                 ))}
               </ol>
             ) : (
-              <p className="mt-3 text-sm text-muted-foreground">
+              <p className="px-3.5 pt-3 text-sm text-muted-foreground">
                 {survey.status === 'not-surveyed' ? '자료 미확인'
                   : survey.status === 'partially-surveyed' ? '조사한 범위에 수록된 원글이 없어요.'
                   : filtered ? '이 필터에 맞는 수록 원글 0건' : '수록 원글 0건'}

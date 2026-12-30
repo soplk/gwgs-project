@@ -32,7 +32,7 @@ export function ActivityItem({ activity, expanded, onToggle, isLast, showFullDat
         <time
           dateTime={activity.date}
           className={cn(
-            'block text-[15px] font-semibold tabular-nums transition-colors duration-200',
+            'block text-[15px] font-bold tabular-nums transition-colors duration-200',
             expanded ? 'text-primary' : 'text-foreground',
           )}
         >
@@ -45,16 +45,16 @@ export function ActivityItem({ activity, expanded, onToggle, isLast, showFullDat
         <span className={cn('absolute top-0 w-px bg-border', isLast ? 'h-6' : 'bottom-0')} />
         <span
           className={cn(
-            'relative mt-[22px] size-2.5 rounded-full border-2 transition-all duration-200',
-            expanded ? 'scale-125 border-primary bg-primary' : 'border-subtle/60 bg-card',
+            'relative mt-[22px] size-2.5 rounded-full border-2 transition-colors duration-200',
+            expanded ? 'border-primary bg-primary' : 'border-input bg-card',
           )}
         />
       </div>
 
       <div
         className={cn(
-          'mb-1 rounded-lg transition-colors duration-200',
-          expanded ? 'bg-accent' : 'hover:bg-muted',
+          'mb-1 rounded-lg border border-transparent transition-colors duration-200',
+          expanded ? 'border-primary/15 bg-accent/75' : 'hover:bg-muted/70',
         )}
       >
         <button
@@ -75,7 +75,7 @@ export function ActivityItem({ activity, expanded, onToggle, isLast, showFullDat
             </span>
             <span
               className={cn(
-                'text-base leading-snug font-semibold text-pretty sm:text-[17px]',
+                'text-base leading-snug font-bold text-pretty sm:text-[17px]',
                 isCancelled ? 'text-muted-foreground line-through decoration-subtle/60' : 'text-foreground',
               )}
             >

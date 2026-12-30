@@ -17,18 +17,18 @@ export function CategoryIcon({ category, className }: { category: ActivityCatego
 }
 
 const statusStyles: Record<ActivityStatus, string> = {
-  done: 'border-border bg-card text-muted-foreground',
-  announced: 'border-primary/20 bg-accent text-accent-foreground',
-  scheduled: 'border-primary/20 bg-accent text-accent-foreground',
-  cancelled: 'border-border bg-muted text-subtle',
-  unverified: 'border-dashed border-subtle/50 bg-card text-subtle',
+  done: 'bg-secondary text-muted-foreground',
+  announced: 'bg-sky-50 text-sky-900',
+  scheduled: 'bg-sky-50 text-sky-900',
+  cancelled: 'bg-red-50 text-red-800',
+  unverified: 'bg-muted text-subtle',
 }
 
 export function StatusBadge({ status }: { status: ActivityStatus }) {
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center rounded border px-1.5 text-xs font-medium',
+        'inline-flex min-h-5 items-center rounded-full px-2 py-0.5 text-xs font-medium',
         statusStyles[status],
       )}
     >

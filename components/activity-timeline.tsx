@@ -44,13 +44,11 @@ export function ActivityTimeline({
   return (
     <section
       aria-labelledby="timeline-title"
-      className="min-w-0 rounded-xl border border-border bg-card px-4 py-5 sm:px-6 sm:py-6"
+      className="workspace-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="timeline-title" className="text-lg font-semibold text-foreground lg:text-xl">
-          활동 연혁
-          <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">{activities.length}건</span>
-        </h2>
+        <h2 id="timeline-title" className="workspace-heading">활동 연혁</h2>
+        <span className="rounded-full bg-accent px-2.5 py-1 text-sm font-semibold text-accent-foreground">{activities.length}건</span>
       </div>
 
       <ActivityFilter value={category} onChange={onCategoryChange} activities={contextActivities} />
@@ -66,8 +64,8 @@ export function ActivityTimeline({
         <div className="mt-6 flex flex-col gap-8">
           {sections.map((group) => (
             <section key={group.key} aria-labelledby={`activity-group-${group.key}`}>
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-border pb-2.5">
-                <h3 id={`activity-group-${group.key}`} className="text-base font-semibold text-foreground">{group.label}</h3>
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 rounded-lg bg-muted px-3.5 py-2.5">
+                <h3 id={`activity-group-${group.key}`} className="text-base font-bold text-foreground">{group.label}</h3>
                 {group.dateLabel && <span className="text-sm text-muted-foreground tabular-nums">{group.dateLabel}</span>}
                 <span className="text-sm text-muted-foreground tabular-nums">{group.items.length}건</span>
               </div>

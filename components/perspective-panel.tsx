@@ -33,9 +33,9 @@ export function PerspectivePanel({ songId, perspective, onChange, analysisRange,
   })
 
   return (
-    <section aria-labelledby="perspective-title" className="min-w-0 rounded-xl border border-border bg-card px-4 py-5 sm:px-6 sm:py-6">
+    <section id="perspectives" aria-labelledby="perspective-title" className="workspace-card scroll-mt-32 lg:scroll-mt-20">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id="perspective-title" className="text-lg font-semibold lg:text-xl">관점별 근거</h2>
+        <h2 id="perspective-title" className="workspace-heading">관점별 근거</h2>
         <p className="text-sm text-muted-foreground tabular-nums">
           {analysisRange ? '선택 구간' : '조회 기간'} {formatDateRange(analysisRange ?? periodRange)}
         </p>
@@ -46,8 +46,8 @@ export function PerspectivePanel({ songId, perspective, onChange, analysisRange,
           <label key={id} className="cursor-pointer">
             <input type="radio" name="evidence-perspective" value={id} checked={perspective === id} onChange={() => onChange(id)} className="peer sr-only" />
             <span className={cn(
-              'flex min-h-9 items-center rounded-full border px-3.5 text-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring',
-              perspective === id ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground',
+              'flex min-h-10 items-center rounded-lg border px-3.5 text-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring max-[959px]:min-h-11',
+              perspective === id ? 'border-primary/25 bg-accent font-bold text-accent-foreground' : 'border-transparent bg-muted font-medium text-muted-foreground hover:border-input hover:text-foreground',
             )}>{label}</span>
           </label>
         ))}

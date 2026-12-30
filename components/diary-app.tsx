@@ -176,50 +176,52 @@ export function DiaryApp() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header currentArtistId={artistId} onSelectArtist={handleSelectArtist} />
+      <Header currentArtistId={artistId} showNavigation={Boolean(song)} onSelectArtist={handleSelectArtist} />
 
-      <main className="mx-auto flex w-full max-w-[1248px] flex-1 flex-col gap-6 px-4 pt-6 pb-12 sm:px-5 lg:px-6 lg:pt-8">
-        <ArtistProfile
-          artist={artist}
-          songs={songs}
-          song={song}
-          onSongChange={handleSongChange}
-          period={period}
-          periods={periods}
-          onPeriodChange={handlePeriodChange}
-        />
-
-        {song && (
-          <>
+      <main className="mx-auto flex w-full max-w-[1248px] flex-1 flex-col gap-5 px-4 pt-5 pb-14 sm:px-5 lg:gap-6 lg:px-6 lg:pt-8">
+        <div className={song ? 'grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]' : undefined}>
+          <ArtistProfile
+            artist={artist}
+            songs={songs}
+            song={song}
+            onSongChange={handleSongChange}
+            period={period}
+            periods={periods}
+            onPeriodChange={handlePeriodChange}
+          />
+          {song && (
             <PeriodSummary
               artistName={artist.nameKo}
               songTitle={song.title}
               summary={getPeriodSummary(artistId, period, songId)}
               periodLabel={periodLabel}
             />
-            <PerformancePanel
-              key={songId}
-              melon={melon}
-              songTitle={song.title}
-              periodLabel={periodLabel}
-              range={range}
-              analysisRange={analysisRange}
-              onAnalysisRangeChange={handleAnalysisRangeChange}
-              observationDate={observationDate}
-              onObservationChange={setObservationDate}
-              markers={allActivities}
-              activityCategory={category}
-              visibleActivityIds={visibleActivityIds}
-              selectedActivityId={expandedId}
-              onMarkerSelect={handleMarkerSelect}
-            />
-          </>
+          )}
+        </div>
+
+        {song && (
+          <PerformancePanel
+            songId={song.id}
+            melon={melon}
+            songTitle={song.title}
+            periodLabel={periodLabel}
+            range={range}
+            analysisRange={analysisRange}
+            onAnalysisRangeChange={handleAnalysisRangeChange}
+            observationDate={observationDate}
+            onObservationChange={setObservationDate}
+            markers={allActivities}
+            activityCategory={category}
+            visibleActivityIds={visibleActivityIds}
+            selectedActivityId={expandedId}
+            onMarkerSelect={handleMarkerSelect}
+          />
         )}
 
         {(song || allActivities.length > 0) && (
-          <div className="space-y-3">
+          <div id="evidence" className="scroll-mt-32 space-y-3 lg:scroll-mt-20">
             <EvidenceControls contextDays={contextDays} onContextChange={analysisRange ? handleContextChange : null} canReset={canResetFilters} onReset={resetFilters} />
-            <div className={visibleReactions ? 'grid items-start gap-4 lg:grid-cols-2' : undefined}>
+            <div className={visibleReactions ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : undefined}>
               <ActivityTimeline
                 groups={visibleGroups}
                 contextActivities={contextActivities}

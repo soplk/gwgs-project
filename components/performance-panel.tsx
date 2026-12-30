@@ -3,6 +3,7 @@ import type { CategoryFilter } from '@/lib/diary'
 import { MelonChart } from '@/components/melon-chart'
 
 interface PerformancePanelProps {
+  songId: string
   melon: MelonChartData | null
   songTitle: string
   periodLabel: string
@@ -19,6 +20,7 @@ interface PerformancePanelProps {
 }
 
 export function PerformancePanel({
+  songId,
   melon,
   songTitle,
   periodLabel,
@@ -34,8 +36,9 @@ export function PerformancePanel({
   onMarkerSelect,
 }: PerformancePanelProps) {
   return (
-    <section aria-label="음원 성과" className="min-w-0">
+    <section id="performance" aria-label="음원 성과" className="min-w-0 scroll-mt-32 lg:scroll-mt-20">
       <MelonChart
+        key={songId}
         melon={melon}
         songTitle={songTitle}
         periodLabel={periodLabel}
@@ -66,15 +69,15 @@ export function PanelSection({
   children: React.ReactNode
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-5 sm:px-5">
-      <div className="flex items-start justify-between gap-3">
+    <div className="workspace-card">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-          {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
+          <h2 className="workspace-heading">{title}</h2>
+          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
         {aside}
       </div>
-      <div className="mt-4">{children}</div>
+      <div className="mt-5">{children}</div>
     </div>
   )
 }

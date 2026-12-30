@@ -68,11 +68,11 @@ export function PeriodSelector({ options, value, onChange }: PeriodSelectorProps
           setOpen((o) => !o)
         }}
         className={cn(
-          'flex h-11 min-w-40 items-center gap-2 rounded-lg border bg-card px-3.5 text-[15px] font-medium text-foreground transition-colors duration-200 hover:border-subtle/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-10',
-          open ? 'border-primary' : 'border-border',
+          'flex h-11 w-full items-center gap-2 rounded-lg border bg-card px-3.5 text-[15px] font-semibold text-foreground transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          open ? 'border-primary' : 'border-input',
         )}
       >
-        <CalendarRange className="size-4 text-subtle" aria-hidden="true" />
+        <CalendarRange className="size-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="flex-1 text-left">{current.label}</span>
         <ChevronDown
           className={cn('size-4 text-subtle transition-transform duration-200', open && 'rotate-180')}
@@ -89,7 +89,7 @@ export function PeriodSelector({ options, value, onChange }: PeriodSelectorProps
           aria-label="조회 기간"
           aria-activedescendant={`${id}-${options[activeIndex].id}`}
           onKeyDown={handleListKeyDown}
-          className="absolute top-full z-30 mt-1.5 w-full min-w-44 rounded-lg border border-border bg-popover p-1 shadow-[0_8px_24px_-12px_rgba(25,35,59,0.18)] focus:outline-none sm:right-0 animate-in fade-in-0 zoom-in-95 duration-150"
+          className="absolute top-full right-0 z-30 mt-2 w-full min-w-36 rounded-xl border border-input bg-popover p-1 shadow-sm focus:outline-none motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
         >
           {options.map((option, index) => (
             <li

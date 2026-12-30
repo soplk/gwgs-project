@@ -54,7 +54,7 @@ export const performances: Omit<ArtistPerformance, 'melon'>[] = [
 export const dataSources: Record<string, DataSource[]> = {
   hearts2hearts: [
     { label: '활동 연혁', description: '공식 발표 및 매체 보도 수동 기록' },
-    { label: '멜론 일간 순위', description: '멜론 일간 차트 관측 기록' },
+    { label: '멜론 일간 순위', description: '수록된 곡의 날짜별 차트 관측 기록' },
   ],
   enhypen: [{ label: '전체 항목', description: '수록된 자료 없음' }],
   'team-a': [

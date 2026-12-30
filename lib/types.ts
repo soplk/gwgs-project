@@ -22,6 +22,14 @@ export interface Artist {
   debutDate: ISODate | null
   agency: string | null
   coverage: { start: ISODate; end: ISODate } | null
+  photo?: {
+    src: string
+    alt: string
+    width: number
+    height: number
+    credit: string
+    sourceUrl: string
+  }
   isFictional?: boolean
 }
 

@@ -1,6 +1,7 @@
 import type { Song } from '@/lib/types'
 
 export const THE_CHASE_ID = 'hearts2hearts-the-chase'
+export const STYLE_ID = 'hearts2hearts-style'
 export const FIRST_LIGHT_ID = 'team-a-first-light'
 
 export const songs: Song[] = [
@@ -10,13 +11,25 @@ export const songs: Song[] = [
     title: 'The Chase',
     releaseDate: '2025-02-24',
     coverage: { start: '2025-02-24', end: '2025-03-31' },
-    checkedAt: null,
+    checkedAt: '2026-12-30',
     periodSummaries: {
-      all: '2월 24일 데뷔 싱글 <The Chase>를 발매했습니다. 멜론 일간 순위는 3월 3일 100위에서 3월 24일 34위로 올랐고, 3월 31일 36위를 기록했습니다.',
+      all: '2월 24일 데뷔 싱글 〈The Chase〉를 발매했고, 3월 11일 〈더쇼〉에서 첫 음악방송 1위를 기록했습니다. 멜론 일간 순위는 3월 3일 100위에서 3월 24일 34위로 올랐습니다.',
       '2025-03':
-        '멜론 뮤직웨이브 출연이 3월 6일로 예고됐습니다. 같은 달 멜론 일간 순위는 100위에서 34위까지 올랐습니다.',
+        '3월 3일 퍼포먼스 비디오를 공개했고, 11일 〈더쇼〉 첫 1위에 이어 16일 〈인기가요〉에서 음악방송 활동을 마쳤습니다. 멜론 일간 순위는 24일 34위, 31일 36위였습니다.',
       '2025-02':
-        '2월 24일 데뷔 싱글 <The Chase>를 발매했습니다. 이 기간에 확인한 멜론 순위는 없습니다.',
+        '2월 24일 데뷔 싱글을 발매하고 팬 쇼케이스를 열었습니다. 26일 스튜디오 춤 영상을 공개하고 27일 〈엠카운트다운〉에서 데뷔 무대를 선보였습니다.',
+    },
+  },
+  {
+    id: STYLE_ID,
+    artistId: 'hearts2hearts',
+    title: 'STYLE',
+    releaseDate: '2025-06-18',
+    coverage: { start: '2025-06-18', end: '2025-06-29' },
+    checkedAt: '2026-12-30',
+    periodSummaries: {
+      all: '6월 18일 디지털 싱글 〈STYLE〉로 첫 컴백했습니다. 19일 〈엠카운트다운〉에서 첫 컴백 무대를 선보였고, 20일 M2 퍼포먼스 영상과 22일 안무 연습 영상을 공개했습니다.',
+      '2025-06': '6월 18일 발매와 카운트다운 라이브를 시작으로 19일 〈엠카운트다운〉, 20일 〈뮤직뱅크〉, 26일 〈엠카운트다운〉, 29일 〈인기가요〉 무대를 선보였습니다.',
     },
   },
   {
