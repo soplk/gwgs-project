@@ -11,4 +11,9 @@ export interface GuestbookEntry {
   createdAt: string
 }
 
-export type GuestbookSubmission = Omit<GuestbookEntry, 'createdAt'>
+export interface GuestbookSubmission {
+  id: string
+  nickname: string
+  body: string
+  deleteToken: string
+}

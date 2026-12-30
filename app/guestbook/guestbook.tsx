@@ -11,6 +11,20 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
 })
 
 const fieldClass = 'w-full rounded-lg border border-input bg-background px-3 py-2.5 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+const ownershipStorageKey = 'guestbook-owned-entries-v1'
+
+function readOwnershipTokens(): Record<string, string> {
+  try {
+    const saved = localStorage.getItem(ownershipStorageKey)
+    const parsed: unknown = saved ? JSON.parse(saved) : {}
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return Object.fromEntries(Object.entries(parsed).filter(([id, token]) =>
+      typeof id === 'string' && typeof token === 'string' && token.length <= 36,
+    ))
+  } catch {
+    return {}
+  }
+}
 
 export function Guestbook() {
   const [entries, setEntries] = useState<GuestbookEntry[] | null>(null)
@@ -21,8 +35,13 @@ export function Guestbook() {
   const [posting, setPosting] = useState(false)
   const [postError, setPostError] = useState('')
   const [postStatus, setPostStatus] = useState('')
+  const [ownedEntries, setOwnedEntries] = useState<Record<string, string>>({})
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState('')
   const pendingSubmission = useRef<GuestbookSubmission | null>(null)
   const postInFlight = useRef(false)
+
+  useEffect(() => setOwnedEntries(readOwnershipTokens()), [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -58,7 +77,7 @@ export function Guestbook() {
     const previous = pendingSubmission.current
     const submission = previous?.nickname === name && previous.body === message
       ? previous
-      : { id: crypto.randomUUID(), nickname: name, body: message }
+      : { id: crypto.randomUUID(), nickname: name, body: message, deleteToken: crypto.randomUUID() }
     pendingSubmission.current = submission
     postInFlight.current = true
     setPosting(true)
@@ -74,6 +93,13 @@ export function Guestbook() {
         throw new Error('Could not save the entry')
       }
       const { entry }: { entry: GuestbookEntry } = await response.json()
+      const nextOwnership = { ...readOwnershipTokens(), [entry.id]: submission.deleteToken }
+      try {
+        localStorage.setItem(ownershipStorageKey, JSON.stringify(nextOwnership))
+        setOwnedEntries(nextOwnership)
+      } catch {
+        setDeleteError('삭제 권한을 이 브라우저에 저장하지 못했어요. 이 기기에서 페이지를 닫기 전에 글을 삭제해 주세요.')
+      }
       setEntries((current) => [entry, ...(current ?? []).filter(({ id }) => id !== entry.id)]
         .sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id))
         .slice(0, guestbookLimits.entries))
@@ -85,6 +111,32 @@ export function Guestbook() {
     } finally {
       postInFlight.current = false
       setPosting(false)
+    }
+  }
+
+  async function handleDelete(entry: GuestbookEntry) {
+    const deleteToken = ownedEntries[entry.id]
+    if (!deleteToken || deletingId !== null) return
+    if (!window.confirm('이 글을 삭제할까요? 삭제한 글은 복구할 수 없어요.')) return
+
+    setDeleteError('')
+    setDeletingId(entry.id)
+    try {
+      const response = await fetch('/api/guestbook', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: entry.id, deleteToken }),
+      })
+      if (!response.ok) throw new Error('Could not delete the entry')
+      const nextOwnership = { ...ownedEntries }
+      delete nextOwnership[entry.id]
+      localStorage.setItem(ownershipStorageKey, JSON.stringify(nextOwnership))
+      setOwnedEntries(nextOwnership)
+      setEntries((current) => current?.filter(({ id }) => id !== entry.id) ?? [])
+    } catch {
+      setDeleteError('글을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -145,18 +197,33 @@ export function Guestbook() {
         ) : (
           <ul className="mt-3 divide-y divide-border">
             {entries.map((entry) => (
-              <li key={entry.id} className="py-4 last:pb-0">
+            <li key={entry.id} className="py-4 last:pb-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <p className="font-semibold">{entry.nickname}</p>
-                  <time className="text-xs text-muted-foreground" dateTime={entry.createdAt}>
-                    {dateFormatter.format(new Date(entry.createdAt))}
-                  </time>
+                  <div className="flex items-center gap-2">
+                    <time className="text-xs text-muted-foreground" dateTime={entry.createdAt}>
+                      {dateFormatter.format(new Date(entry.createdAt))}
+                    </time>
+                    {ownedEntries[entry.id] && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        disabled={deletingId !== null}
+                        onClick={() => void handleDelete(entry)}
+                        aria-label={`${entry.nickname}님의 글 삭제`}
+                      >
+                        {deletingId === entry.id ? '삭제 중…' : '삭제'}
+                      </Button>
+                    )}
+                  </div>
                 </div>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{entry.body}</p>
               </li>
             ))}
           </ul>
         )}
+        {deleteError && <p role="alert" className="mt-3 text-sm font-medium text-destructive">{deleteError}</p>}
       </section>
     </div>
   )
