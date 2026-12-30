@@ -1,14 +1,14 @@
 # K-Pop Artist Activity Diary 개발 페이즈 계획
 
-PC에서 곡과 분석 구간을 선택하고, 멜론 일간 이용자 수의 변화와 구간 전·중·후의 활동 및 공개 반응을 한 페이지에서 대조한다. **다음 작업은 Vercel에 Neon PostgreSQL을 연결하고 보호된 방명록을 추가하는 것이다.**
+PC에서 곡과 분석 구간을 선택하고, 멜론 일간 이용자 수의 변화와 구간 전·중·후의 활동 및 공개 반응을 한 페이지에서 대조한다. Vercel에 연결한 Neon PostgreSQL로 보호된 방명록을 운영한다.
 
 요구사항과 기능 검수 기준은 PRD v1.1을 따른다. MVP Plan과 UI Wireframes는 기존 구현 흐름과 화면 조작을 확인할 때 참조한다. [Streaming Performance PRD v1.1](k-pop-artist-activity-diary-streaming-performance-prd-v1.1.docx) · [MVP Plan v1.1](k-pop-artist-activity-diary-mvp-plan-v1.1.docx) · [UI Wireframes](k-pop-artist-activity-diary-ui-wireframes.docx)
 
 ## 방명록 구현 계획
 
-**상태는 계획 수립 완료, 구현 착수 대기다.** 기존 Vercel `kpop-diary` 프로젝트에 `/guestbook`을 추가한다. `All Deployments` 보호를 적용받는 운영·미리보기에서 프로젝트 접근 권한을 받은 사람이 글을 읽고 작성한다. 홈에서 방명록으로 이동할 수 있게 하고, 소유자의 글 삭제는 Neon 콘솔에서 처리한다. [Vercel 배포 보호](https://vercel.com/docs/deployment-protection)
+**상태는 운영 배포 완료다.** 기존 Vercel `kpop-diary` 프로젝트에 `/guestbook`을 추가했다. `All Deployments` 보호를 적용받는 운영·미리보기에서 프로젝트 접근 권한을 받은 사람이 글을 읽고 작성한다. 홈에서 방명록으로 이동하고, 소유자의 글 삭제는 Neon 콘솔에서 처리한다. [Vercel 배포 보호](https://vercel.com/docs/deployment-protection)
 
-방명록의 저장 범위는 `guestbook_entries` 테이블 하나다. DB가 생성하는 `id`와 `created_at`, 작성자가 입력하는 `nickname`과 `body`를 저장한다. 닉네임은 1~20자, 본문은 1~500자로 시작한다. 서버에서 앞뒤 공백을 제거하고 길이를 확인한다. 목록은 최신 글부터 표시하고 본문은 일반 텍스트로 렌더링한다.
+방명록은 `guestbook_entries` 테이블에 `id`, `created_at`, `nickname`, `body`를 저장한다. DB는 작성 시각을 기록하고, 폼은 같은 글 저장을 재시도할 때 동일한 `id`를 보내 중복 등록을 막는다. 서버에서 공백을 제거하고 닉네임 1~20자와 글 1~500자를 확인한다. 목록은 최신 글 50개를 표시하고 본문을 일반 텍스트로 렌더링한다. [테이블 생성 SQL](../db/guestbook.sql)
 
 | 순서 | 작업 | 완료 기준 |
 | --- | --- | --- |
@@ -17,6 +17,10 @@ PC에서 곡과 분석 구간을 선택하고, 멜론 일간 이용자 수의 �
 | 3. 미리보기 검수 및 운영 반영 | 프로덕션 빌드·타입 검사와 기존 데이터 테스트를 실행한다. 미리보기에서 글을 작성하고 새로고침한 뒤에도 조회되는지, 소유자가 Neon 콘솔에서 테스트 글을 삭제할 수 있는지 확인한다. 운영 반영 후 방명록 화면과 API의 로그인 보호를 확인한다. | 저장한 글은 새로고침 뒤에도 보이고 삭제한 글은 목록에서 사라진다. 로그아웃 상태의 화면·API 요청은 Vercel 인증을 요구한다. |
 
 DB 연결과 환경 설정은 Neon의 Vercel 연동 절차를 따른다. 구현 착수 시 `AGENTS.md`에 따라 설치된 Next.js의 Route Handler 가이드를 확인한다. [Vercel Marketplace의 Neon](https://vercel.com/marketplace/neon/neon) · [Neon Vercel 연동 가이드](https://neon.com/docs/guides/vercel-managed-integration)
+
+로컬 PostgreSQL 엔진과 브라우저에서 글 작성·새로고침·삭제, 저장 응답이 끊긴 뒤 재시도, 잘못된 입력 거부를 확인했다. 프로덕션 빌드, 타입 검사와 기존 자동 테스트 26건도 통과했다.
+
+Neon 무료 리소스 `kpop-diary-guestbook-test`는 개발·미리보기 환경에, `kpop-diary-guestbook-prod`는 운영 환경에 연결했다. 검수 DB로 실제 저장·새로고침·재시도·삭제를 확인하고 검수 글을 삭제했다. 운영 DB는 방명록 API에서 읽기만 검증했다. Vercel 운영·미리보기 배포는 `Ready` 상태이며, 로그아웃 상태의 방명록 화면 요청과 API 조회·저장 요청은 Vercel 로그인으로 이동한다. 운영 URL에서 소유자 계정으로 로그인해 글을 쓰는 확인은 남아 있다.
 
 ## 디자인 변경과 운영 반영
 

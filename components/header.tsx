@@ -1,4 +1,5 @@
 import { NotebookText } from 'lucide-react'
+import Link from 'next/link'
 import { ArtistSearch } from '@/components/artist-search'
 
 interface HeaderProps {
@@ -40,6 +41,13 @@ export function Header({ currentArtistId, showNavigation, onSelectArtist }: Head
             ))}
           </nav>
         )}
+
+        <Link
+          href="/guestbook"
+          className="rounded-md px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          방명록
+        </Link>
 
         <div className="ml-auto w-full md:max-w-80">
           <ArtistSearch currentArtistId={currentArtistId} onSelect={onSelectArtist} />
